@@ -1,0 +1,106 @@
+"""Chat interface for natural language Q&A"""
+from aiogram import Router, F
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from src.models import User
+from src.services.analytics import PortfolioAnalytics
+from src.services.llm import get_llm_service
+from src.services.ton_api import get_tonapi
+
+router = Router()
+
+
+async def handler(message: Message, user: User) -> None:
+    """Handle /chat command - enable chat mode"""
+    await message.answer(
+        "💬 <b>Режим чата активирован!</b>\n\n"
+        "Задавайте вопросы о портфеле, рисках, ребалансировке.\n\n"
+        "<b>Примеры:</b>\n"
+        "• \"Почему продать TON?\"\n"
+        "• \"Какие риски у портфеля?\"\n"
+        "• \"Когда ребалансировать?\"\n\n"
+        "Для выхода используйте /exit",
+        parse_mode="HTML"
+    )
+
+    # Note: In a real implementation, you'd set chat mode in user state
+    # and handle all messages as chat when in that mode.
+    # For MVP, we'll use a simple message handler.
+
+
+async def message_handler(message: Message, user: User) -> None:
+    """Handle text messages when in chat mode"""
+    # For MVP, we'll treat any non-command message as a chat message
+    # In production, check user state for chat mode
+
+    text = message.text
+    if not text or text.startswith("/"):
+        return  # Not a chat message
+
+    await message.answer("� Думаю...")
+
+    try:
+        # Get services
+        llm = get_llm_service()
+
+        # Build context from user data
+        context = {
+            "risk_profile": user.risk_profile.value,
+            "target_allocation": user.target_allocation,
+        }
+
+        # Add portfolio data if wallet connected
+        if user.wallet_address:
+            try:
+                tonapi = await get_tonapi()
+                analytics = PortfolioAnalytics(tonapi)
+
+                portfolio_data = await tonapi.get_portfolio(user.wallet_address)
+                if portfolio_data:
+                    allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
+
+                    context["total_value_usd"] = allocation.get("total_value_usd", 0)
+
+                    # Calculate drift
+                    current_pct = {}
+                    for symbol, data in allocation.get("tokens", {}).items():
+                        current_pct[symbol] = data.get("percentage", 0)
+
+                    target_pct = {k: v * 100 for k, v in user.target_allocation.items()}
+                    drift = await analytics.calculate_drift(current_pct, target_pct)
+
+                    context["max_drift"] = drift.get("max_drift", 0)
+
+            except Exception as e:
+                print(f"Error loading portfolio context: {e}")
+
+        # Generate response with LLM
+        response = await llm.chat(text, context, language="ru", history=None)
+
+        # Split long responses (Telegram limit is 4096 chars)
+        if len(response) > 4000:
+            chunks = [response[i:i+4000] for i in range(0, len(response), 4000)]
+            for chunk in chunks:
+                await message.answer(chunk)
+        else:
+            await message.answer(response)
+
+    except Exception as e:
+        await message.answer(
+            f"❌ Ошибка при обработке сообщения: {e}\n\n"
+            "Попробуйте переформулировать вопрос."
+        )
+        print(f"Chat error: {e}")
+
+
+async def exit_handler(message: Message) -> None:
+    """Handle /exit - exit chat mode"""
+    await message.answer(
+        "👋 Режим чата отключён.\n\n"
+        "Используйте команды для взаимодействия с ботом:\n"
+        "/analyze — анализ портфеля\n"
+        "/rebalance — ребалансировка\n"
+        "/status — статус портфеля\n"
+        "/risk — оценка рисков"
+    )

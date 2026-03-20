@@ -1,0 +1,292 @@
+"""LLM service for natural language processing"""
+from decimal import Decimal
+from typing import Any
+
+from openai import AsyncOpenAI
+
+from src.config import settings
+
+
+class LLMService:
+    """OpenAI GPT integration for chat and explanations"""
+
+    def __init__(self) -> None:
+        self.client = AsyncOpenAI(api_key=settings.openai_api_key)
+        self.model = "gpt-4o"  # For reasoning
+        self.chat_model = "gpt-4o-mini"  # For faster chat
+
+    async def generate_portfolio_explanation(
+        self,
+        portfolio: dict[str, Any],
+        risk_assessment: dict[str, Any],
+        language: str = "ru",
+    ) -> str:
+        """
+        Generate natural language explanation of portfolio status
+
+        Args:
+            portfolio: Portfolio allocation data
+            risk_assessment: Risk assessment result
+            language: "ru" or "en"
+
+        Returns:
+            Natural language explanation
+        """
+        tokens_data = portfolio.get("tokens", {})
+        total_value = portfolio.get("total_value_usd", Decimal(0))
+
+        # Build context
+        tokens_desc = []
+        for symbol, data in tokens_data.items():
+            tokens_desc.append(
+                f"- {symbol}: {data.get('balance', 0)} (${data.get('value_usd', 0)} = {data.get('percentage', 0)}%)"
+            )
+
+        context = f"""
+Portfolio: ${total_value}
+Composition:
+{chr(10).join(tokens_desc)}
+
+Risk Assessment:
+- Score: {risk_assessment.get('score', 'N/A')}/100
+- Level: {risk_assessment.get('level', 'N/A')}
+- Matches profile: {risk_assessment.get('matches_profile', False)}
+- Recommendation: {risk_assessment.get('recommendation', '')}
+        """.strip()
+
+        prompt = self._get_explanation_prompt(language, context)
+
+        try:
+            response = await self.client.chat.completions.create(
+                model=self.chat_model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a helpful crypto portfolio assistant. Explain clearly and concisely.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=500,
+            )
+
+            return response.choices[0].message.content or "Unable to generate explanation."
+
+        except Exception as e:
+            print(f"LLM error: {e}")
+            return f"Portfolio value: ${total_value}. Risk: {risk_assessment.get('level', 'UNKNOWN')}."
+
+    async def generate_rebalance_recommendation(
+        self,
+        decision: dict[str, Any],
+        portfolio: dict[str, Any],
+        language: str = "ru",
+    ) -> str:
+        """
+        Generate explanation for rebalancing recommendation
+
+        Args:
+            decision: Rebalancing decision from RebalanceService
+            portfolio: Current portfolio data
+            language: "ru" or "en"
+
+        Returns:
+            Natural language recommendation
+        """
+        should_rebalance = decision.get("should_rebalance", False)
+        reasoning = decision.get("reasoning", "")
+        max_drift = decision.get("max_drift", 0)
+
+        swaps = decision.get("swaps", [])
+        swap_desc = []
+        for swap in swaps[:3]:  # Limit to 3 swaps
+            swap_desc.append(
+                f"- Swap {swap.get('amount_usd', 0)} {swap.get('from_token', '?')} → {swap.get('to_token', '?')}"
+            )
+
+        context = f"""
+Should rebalance: {should_rebalance}
+Max drift: {max_drift}%
+Reasoning: {reasoning}
+
+Proposed swaps:
+{chr(10).join(swap_desc) if swap_desc else 'None'}
+
+Portfolio value: ${portfolio.get('total_value_usd', 0)}
+        """.strip()
+
+        prompt = self._get_rebalance_prompt(language, context)
+
+        try:
+            response = await self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a DeFi advisor. Explain rebalancing decisions clearly. Always mention risks.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=600,
+            )
+
+            return response.choices[0].message.content or reasoning
+
+        except Exception as e:
+            print(f"LLM error: {e}")
+            return reasoning
+
+    async def chat(
+        self,
+        message: str,
+        context: dict[str, Any],
+        language: str = "ru",
+        history: list[dict[str, str]] | None = None,
+    ) -> str:
+        """
+        Handle general chat queries
+
+        Args:
+            message: User message
+            context: User and portfolio context
+            language: "ru" or "en"
+            history: Conversation history (optional)
+
+        Returns:
+            LLM response
+        """
+        system_prompt = self._get_chat_system_prompt(language)
+
+        # Build user message with context
+        user_context = f"""
+User question: {message}
+
+Context:
+- Risk profile: {context.get('risk_profile', 'UNKNOWN')}
+- Portfolio value: ${context.get('total_value_usd', 0)}
+- Drift from target: {context.get('max_drift', 0)}%
+- Last rebalance: {context.get('last_rebalance', 'Never')}
+        """.strip()
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+        ]
+
+        # Add history if available
+        if history:
+            messages.extend(history[-6:])  # Last 3 exchanges
+
+        messages.append({"role": "user", "content": user_context})
+
+        try:
+            response = await self.client.chat.completions.create(
+                model=self.chat_model,
+                messages=messages,
+                max_tokens=400,
+            )
+
+            return response.choices[0].message.content or "I couldn't understand that. Try asking about your portfolio, risks, or rebalancing."
+
+        except Exception as e:
+            print(f"LLM error: {e}")
+            return "Sorry, I'm having trouble processing that right now. Please try again."
+
+    def _get_explanation_prompt(self, language: str, context: str) -> str:
+        """Get prompt for portfolio explanation"""
+        if language == "ru":
+            return f"""Объясни текущее состояние портфеля на русском языке.
+
+Данные:
+{context}
+
+Объясни:
+1. Сколько чего в портфеле
+2. Какой уровень риска
+3. Насколько это соответствует профилю инвестора
+4. Что можно улучшить
+
+Будь кратким (2-3 предложения), но информативным."""
+        else:
+            return f"""Explain the current portfolio status in English.
+
+Data:
+{context}
+
+Explain:
+1. What's in the portfolio
+2. Risk level
+3. How well it matches the investor profile
+4. What could be improved
+
+Be concise (2-3 sentences) but informative."""
+
+    def _get_rebalance_prompt(self, language: str, context: str) -> str:
+        """Get prompt for rebalancing recommendation"""
+        if language == "ru":
+            return f"""Объясни рекомендацию по ребалансировке на русском языке.
+
+Данные:
+{context}
+
+Объясни:
+1. Почему нужно (или не нужно) ребалансировать
+2. Какие риски учитывать
+3. Что будет если не ребалансировать
+
+Будь четким и обоснованным."""
+        else:
+            return f"""Explain the rebalancing recommendation in English.
+
+Data:
+{context}
+
+Explain:
+1. Why (or why not) to rebalance
+2. Risks to consider
+3. Consequences of not rebalancing
+
+Be clear and well-reasoned."""
+
+    def _get_chat_system_prompt(self, language: str) -> str:
+        """Get system prompt for chat"""
+        if language == "ru":
+            return """Ты — полезный AI-помощник для управления крипто-портфелем на TON.
+
+Твоя задача — отвечать на вопросы о портфеле, рисках и ребалансировке.
+
+Правила:
+- Отвечай на русском языке
+- Будь кратким и по делу
+- Объясняй сложные понятия простым языком
+- Всегда упоминай риски при финансовых решениях
+- Если не знаешь ответа — скажи честно
+- Не давай финансовых гарантий
+
+На вопросы не связанные с крипто/DeFi — вежливо перенаправляй к теме бота."""
+        else:
+            return """You are a helpful AI assistant for managing crypto portfolios on TON.
+
+Your job is to answer questions about portfolios, risks, and rebalancing.
+
+Rules:
+- Respond in English
+- Be concise and to the point
+- Explain complex concepts simply
+- Always mention risks for financial decisions
+- If you don't know — admit it honestly
+- Never give financial guarantees
+
+For non-crypto/DeFi questions — politely redirect to the bot's topic."""
+
+
+# Global LLM service instance
+_llm_service: LLMService | None = None
+
+
+def get_llm_service() -> LLMService:
+    """Get or create LLM service"""
+    global _llm_service
+
+    if _llm_service is None:
+        _llm_service = LLMService()
+
+    return _llm_service

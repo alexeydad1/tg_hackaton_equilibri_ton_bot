@@ -3,7 +3,24 @@
     "allow": [
       "Bash(git config:*)",
       "Bash(git add:*)",
-      "Bash(git commit -m \"Initial commit:*)"
+      "Bash(git commit -m \"Initial commit:*)",
+      "Bash(git checkout:*)",
+      "Bash(git commit:*)",
+      "Bash(docker-compose config:*)",
+      "Bash(python3:*)",
+      "Bash(.venv/bin/pip install:*)",
+      "Bash(sudo apt:*)",
+      "Bash(apt list:*)",
+      "Bash(.venv/bin/pip search:*)",
+      "Bash(.venv/bin/pip index:*)",
+      "Bash(.venv/bin/pip freeze:*)",
+      "Bash(find src/ -name \"*.py\" -exec .venv/bin/python -m py_compile {})",
+      "Bash(2)",
+      "Bash(.venv/bin/python -c \"\nfrom src.config import settings\nprint\\('Config OK'\\)\nprint\\(f'Bot token: {settings.bot_token[:10]}...' if settings.bot_token else 'MISSING'\\)\nprint\\(f'OpenAI key: {settings.openai_api_key[:10]}...' if settings.openai_api_key else 'MISSING'\\)\nprint\\(f'Database URL: {settings.database_url}'\\)\nprint\\(f'Redis URL: {settings.redis_url}'\\)\n\" 2>&1)",
+      "Bash(.venv/bin/python -c \"\nprint\\('Testing imports...'\\)\nfrom src.models import User, Portfolio, Alert, SwapHistory, init_db\nprint\\('✓ Models OK'\\)\n\nfrom src.services.ton_api import TonAPIClient\nprint\\('✓ TonAPI OK'\\)\n\nfrom src.services.analytics import PortfolioAnalytics\nprint\\('✓ Analytics OK'\\)\n\nfrom src.services.rebalance import RebalanceService\nprint\\('✓ Rebalance OK'\\)\n\nfrom src.services.llm import LLMService\nprint\\('✓ LLM OK'\\)\n\nfrom src.services.swap import DEXClient\nprint\\('✓ DEX OK'\\)\n\nfrom src.bot.router import router\nprint\\('✓ Bot router OK'\\)\n\nfrom src.workers.monitor import PortfolioMonitor\nprint\\('✓ Monitor OK'\\)\n\nprint\\('\\\\n✓ All imports successful!'\\)\n\" 2>&1)",
+      "Bash(.venv/bin/python tests/test_smoke.py 2>&1)",
+      "Bash(PYTHONPATH=/home/alexey/my_projects/tg_hackaton_agents .venv/bin/python tests/test_smoke.py 2>&1)",
+      "Bash(cloc src/ tests/ --include-lang=Python --by-file)"
     ]
   }
 }

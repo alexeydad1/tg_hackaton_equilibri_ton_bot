@@ -25,25 +25,49 @@ AI-агент в Telegram для автоматического управлен
 
 ### Требования
 - Python 3.12+
-- Docker + Docker Compose
-- PostgreSQL 16
-- Redis 7
+- python3-venv
+- Docker + Docker Compose (для продакшена)
 
-### Структура проекта
-```
-src/
-├── bot/          # Telegram bot (aiogram)
-├── services/     # Business logic
-├── models/       # DB models
-├── workers/      # Background monitoring
-└── config.py     # Settings
-```
+### Локальная разработка
 
-### Настройка окружения
 ```bash
+# 1. Установите системные зависимости (если нужно)
+sudo apt install python3.12-venv
+
+# 2. Создайте виртуальное окружение
+python3 -m venv .venv
+
+# 3. Активируйте его
+source .venv/bin/activate  # Linux/macOS
+# или
+.venv\Scripts\activate  # Windows
+
+# 4. Установите зависимости
+pip install -r requirements.txt
+
+# 5. Создайте .env файл
+cp .env.example .env
+# Отредактируйте .env с вашими ключами API
+
+# 6. Запустите приложение
+python -m src.main
+```
+
+### Docker (продакшен)
+
+```bash
+# Настройка окружения
 cp .env.example .env
 # Отредактируйте .env с вашими ключами
+
+# Запуск контейнеров
 docker-compose up -d
+
+# Просмотр логов
+docker-compose logs -f app
+
+# Остановка
+docker-compose down
 ```
 
 ## Деплой

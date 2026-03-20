@@ -1,0 +1,28 @@
+"""Telegram bot router and handlers setup"""
+from aiogram import Router, F
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from src.bot.handlers import (
+    start, help, connect, analyze, status, risk, rebalance, chat
+)
+
+# Create main router
+router = Router()
+
+# Register command handlers
+router.message.register(start.handler, Command("start"))
+router.message.register(help.handler, Command("help"))
+router.message.register(connect.handler, Command("connect"))
+router.message.register(analyze.handler, Command("analyze"))
+router.message.register(status.handler, Command("status"))
+router.message.register(risk.handler, Command("risk"))
+router.message.register(rebalance.handler, Command("rebalance"))
+router.message.register(rebalance.approve_handler, Command("approve"))
+router.message.register(rebalance.cancel_handler, Command("cancel"))
+router.message.register(rebalance.why_handler, Command("why"))
+router.message.register(chat.handler, Command("chat"))
+router.message.register(chat.exit_handler, Command("exit"))
+
+# Register text message handler for chat (must be last - lowest priority)
+router.message.register(chat.message_handler, F.text)
