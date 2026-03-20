@@ -1,12 +1,15 @@
 """TonAPI integration service"""
 import asyncio
 from decimal import Decimal
+from logging import getLogger
 from typing import Any
 
 import aiohttp
 from cachetools import TTLCache
 
 from src.config import settings
+
+logger = getLogger(__name__)
 
 
 class TonAPIClient:
@@ -53,7 +56,7 @@ class TonAPIClient:
             balance_nano = data.get("balance", "0")
             return Decimal(balance_nano) / Decimal(1e9)
         except Exception as e:
-            print(f"Error fetching balance for {address}: {e}")
+            logger.error(f"Error fetching balance for {address}: {e}", exc_info=True)
             return Decimal(0)
 
     async def get_jetton_balance(
@@ -65,7 +68,7 @@ class TonAPIClient:
             balance = data.get("balance", "0")
             return Decimal(balance) / Decimal(1e9)
         except Exception as e:
-            print(f"Error fetching jetton balance: {e}")
+            logger.error(f"Error fetching jetton balance: {e}", exc_info=True)
             return Decimal(0)
 
     async def get_portfolio(self, address: str) -> list[dict[str, Any]]:
@@ -90,7 +93,7 @@ class TonAPIClient:
 
             return result
         except Exception as e:
-            print(f"Error fetching portfolio: {e}")
+            logger.error(f"Error fetching portfolio: {e}", exc_info=True)
             return []
 
     async def get_token_price(self, token_address: str) -> Decimal:
@@ -109,7 +112,7 @@ class TonAPIClient:
 
             return result
         except Exception as e:
-            print(f"Error fetching price for {token_address}: {e}")
+            logger.error(f"Error fetching price for {token_address}: {e}", exc_info=True)
             return Decimal(0)
 
     async def get_jetton_info(self, address: str) -> dict[str, Any]:
@@ -124,7 +127,7 @@ class TonAPIClient:
                 "image": data.get("image", {}),
             }
         except Exception as e:
-            print(f"Error fetching jetton info: {e}")
+            logger.error(f"Error fetching jetton info: {e}", exc_info=True)
             return {}
 
 

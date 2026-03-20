@@ -1,5 +1,5 @@
 """Alert model"""
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from sqlalchemy import BigInteger, Boolean, Enum as SQLEnum, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -26,7 +26,7 @@ class Alert(Base):
     )
     alert_type: Mapped[AlertType] = mapped_column(SQLEnum(AlertType), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
-    sent_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc), nullable=False)
     acknowledged: Mapped[bool] = mapped_column(default=False, nullable=False)
 
     def __repr__(self) -> str:

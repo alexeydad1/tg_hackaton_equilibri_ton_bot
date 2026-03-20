@@ -1,4 +1,6 @@
 """Status command handler - show current portfolio drift"""
+from logging import getLogger
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -7,6 +9,7 @@ from src.models import User
 from src.services.analytics import PortfolioAnalytics
 from src.services.ton_api import get_tonapi
 
+logger = getLogger(__name__)
 router = Router()
 
 
@@ -82,5 +85,5 @@ async def handler(message: Message, user: User) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        await message.answer(f"❌ Ошибка: {e}")
-        print(f"Status error: {e}")
+        logger.error(f"Status error for user {user.telegram_id}: {e}", exc_info=True)
+        await message.answer("❌ Ошибка при проверке статуса. Попробуйте позже.")

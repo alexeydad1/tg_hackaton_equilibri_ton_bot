@@ -1,7 +1,8 @@
 """Application entry point"""
 import asyncio
 import logging
-from signal import SIGINT, SIGTERM
+import signal
+from logging import getLogger
 
 from aiogram import Bot, Dispatcher
 from aiogram.enums import ParseMode
@@ -9,15 +10,18 @@ from aiogram.enums import ParseMode
 from src.config import settings
 from src.bot.router import router
 from src.bot.middleware.user import UserMiddleware
+from src.bot.middleware.ratelimit import RateLimitMiddleware
 from src.workers.monitor import get_monitor
 from src.workers.alerts import get_alert_queue
+from src.services.ton_api import close_tonapi
+from src.services.swap import close_dex_clients
 
 # Configure logging
 logging.basicConfig(
     level=getattr(logging, settings.log_level),
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 
 async def main() -> None:
@@ -37,6 +41,7 @@ async def main() -> None:
 
     # Register middleware
     dp.update.middleware(UserMiddleware())
+    dp.update.middleware(RateLimitMiddleware(limit=10, window=60))
 
     # Register router
     dp.include_router(router)
@@ -52,37 +57,64 @@ async def main() -> None:
     # Start portfolio monitoring
     await monitor.start()
 
-    # Setup shutdown handlers
-    def on_shutdown():
-        logger.info("Shutting down...")
-        asyncio.create_task(shutdown(bot, monitor, alert_queue))
+    # Setup signal handlers
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, lambda: asyncio.create_task(shutdown(bot, monitor, alert_queue, loop)))
 
-    # Start polling with signal handlers
+    # Start polling
     logger.info("Bot started polling")
     try:
         await dp.start_polling(bot)
     finally:
-        await shutdown(bot, monitor, alert_queue)
+        await shutdown(bot, monitor, alert_queue, loop)
         logger.info("Bot stopped")
 
 
-async def shutdown(bot: Bot, monitor, alert_queue) -> None:
+async def shutdown(bot: Bot, monitor, alert_queue, loop) -> None:
     """Graceful shutdown"""
     logger.info("Running shutdown...")
 
+    # Remove signal handlers
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.remove_signal_handler(sig)
+
     # Stop monitoring
-    await monitor.stop()
+    try:
+        await monitor.stop()
+    except Exception as e:
+        logger.error(f"Error stopping monitor: {e}", exc_info=True)
 
     # Stop alert worker
-    await alert_queue.stop_worker()
+    try:
+        await alert_queue.stop_worker()
+    except Exception as e:
+        logger.error(f"Error stopping alert worker: {e}", exc_info=True)
+
+    # Close API clients
+    try:
+        await close_tonapi()
+    except Exception as e:
+        logger.error(f"Error closing TonAPI client: {e}", exc_info=True)
+
+    try:
+        await close_dex_clients()
+    except Exception as e:
+        logger.error(f"Error closing DEX clients: {e}", exc_info=True)
 
     # Close bot session
-    await bot.session.close()
+    try:
+        await bot.session.close()
+    except Exception as e:
+        logger.error(f"Error closing bot session: {e}", exc_info=True)
 
     # Close database
     from src.models import close_db
 
-    await close_db()
+    try:
+        await close_db()
+    except Exception as e:
+        logger.error(f"Error closing database: {e}", exc_info=True)
 
     logger.info("Shutdown complete")
 

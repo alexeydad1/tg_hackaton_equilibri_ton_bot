@@ -1,4 +1,6 @@
 """Rebalancing command handler with interactive flow"""
+from logging import getLogger
+
 from aiogram import Router
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
@@ -11,6 +13,7 @@ from src.services.rebalance import RebalanceService
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
 
+logger = getLogger(__name__)
 router = Router()
 
 
@@ -134,8 +137,8 @@ async def handler(message: Message, user: User, state: FSMContext) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        await message.answer(f"❌ Ошибка: {e}")
-        print(f"Rebalance error: {e}")
+        logger.error(f"Rebalance error for user {user.telegram_id}: {e}", exc_info=True)
+        await message.answer("❌ Ошибка при ребалансировке. Попробуйте позже.")
 
 
 async def approve_handler(message: Message, user: User, state: FSMContext) -> None:

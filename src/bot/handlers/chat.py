@@ -1,4 +1,6 @@
 """Chat interface for natural language Q&A"""
+from logging import getLogger
+
 from aiogram import Router, F
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -8,6 +10,7 @@ from src.services.analytics import PortfolioAnalytics
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
 
+logger = getLogger(__name__)
 router = Router()
 
 
@@ -73,7 +76,7 @@ async def message_handler(message: Message, user: User) -> None:
                     context["max_drift"] = drift.get("max_drift", 0)
 
             except Exception as e:
-                print(f"Error loading portfolio context: {e}")
+                logger.debug(f"Could not load portfolio context for user {user.telegram_id}: {e}")
 
         # Generate response with LLM
         response = await llm.chat(text, context, language="ru", history=None)
@@ -87,11 +90,10 @@ async def message_handler(message: Message, user: User) -> None:
             await message.answer(response)
 
     except Exception as e:
+        logger.error(f"Chat error for user {user.telegram_id}: {e}", exc_info=True)
         await message.answer(
-            f"❌ Ошибка при обработке сообщения: {e}\n\n"
-            "Попробуйте переформулировать вопрос."
+            "❌ Ошибка при обработке сообщения. Попробуйте переформулировать вопрос."
         )
-        print(f"Chat error: {e}")
 
 
 async def exit_handler(message: Message) -> None:

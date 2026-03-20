@@ -1,10 +1,13 @@
 """LLM service for natural language processing"""
 from decimal import Decimal
+from logging import getLogger
 from typing import Any
 
 from openai import AsyncOpenAI
 
 from src.config import settings
+
+logger = getLogger(__name__)
 
 
 class LLMService:
@@ -72,7 +75,7 @@ Risk Assessment:
             return response.choices[0].message.content or "Unable to generate explanation."
 
         except Exception as e:
-            print(f"LLM error: {e}")
+            logger.error(f"LLM error in generate_portfolio_explanation: {e}", exc_info=True)
             return f"Portfolio value: ${total_value}. Risk: {risk_assessment.get('level', 'UNKNOWN')}."
 
     async def generate_rebalance_recommendation(
@@ -132,7 +135,7 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
             return response.choices[0].message.content or reasoning
 
         except Exception as e:
-            print(f"LLM error: {e}")
+            logger.error(f"LLM error in generate_rebalance_recommendation: {e}", exc_info=True)
             return reasoning
 
     async def chat(
@@ -187,7 +190,7 @@ Context:
             return response.choices[0].message.content or "I couldn't understand that. Try asking about your portfolio, risks, or rebalancing."
 
         except Exception as e:
-            print(f"LLM error: {e}")
+            logger.error(f"LLM error in chat: {e}", exc_info=True)
             return "Sorry, I'm having trouble processing that right now. Please try again."
 
     def _get_explanation_prompt(self, language: str, context: str) -> str:

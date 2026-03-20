@@ -1,5 +1,7 @@
 """Portfolio analysis command handlers"""
-from aiogram import Router, F
+from logging import getLogger
+
+from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -8,6 +10,7 @@ from src.services.analytics import PortfolioAnalytics
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
 
+logger = getLogger(__name__)
 router = Router()
 
 
@@ -74,5 +77,5 @@ async def handler(message: Message, user: User) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        await message.answer(f"❌ Ошибка при анализе: {e}")
-        print(f"Analysis error: {e}")
+        logger.error(f"Analysis error for user {user.telegram_id}: {e}", exc_info=True)
+        await message.answer("❌ Ошибка при анализе портфеля. Попробуйте позже.")

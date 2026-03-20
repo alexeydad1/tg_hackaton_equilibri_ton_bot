@@ -1,5 +1,5 @@
 """Swap history model"""
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from sqlalchemy import BigInteger, Enum as SQLEnum, ForeignKey, Numeric, String, Text
@@ -33,7 +33,7 @@ class SwapHistory(Base):
         SQLEnum(SwapStatus), default=SwapStatus.PENDING, nullable=False
     )
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc), nullable=False)
 
     def __repr__(self) -> str:
         return f"<SwapHistory(id={self.id}, user_id={self.user_id}, from={self.from_token}, to={self.to_token})>"

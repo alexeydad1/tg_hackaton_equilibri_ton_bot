@@ -1,5 +1,5 @@
 """User model"""
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from sqlalchemy import BigInteger, Enum as SQLEnum, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -26,8 +26,8 @@ class User(Base):
         SQLEnum(RiskProfile), default=RiskProfile.BALANCED, nullable=False
     )
     target_allocation: Mapped[dict] = mapped_column(JSON, nullable=False)  # {"TON": 0.5, "USDT": 0.5}
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, telegram_id={self.telegram_id}, wallet={self.wallet_address})>"

@@ -67,16 +67,25 @@ class PortfolioMonitor:
 
                 logger.info(f"Checking {len(users)} users")
 
-                for user in users:
-                    try:
-                        await self.check_user_portfolio(user)
-                    except Exception as e:
-                        logger.error(f"Error checking user {user.telegram_id}: {e}")
+                # Process concurrently with semaphore to limit concurrency
+                import asyncio
+
+                semaphore = asyncio.Semaphore(10)  # Max 10 concurrent checks
+
+                async def check_with_semaphore(user):
+                    async with semaphore:
+                        try:
+                            await self.check_user_portfolio(user)
+                        except Exception as e:
+                            logger.error(f"Error checking user {user.telegram_id}: {e}", exc_info=True)
+
+                # Run all checks concurrently
+                await asyncio.gather(*[check_with_semaphore(user) for user in users], return_exceptions=True)
 
             logger.info("Portfolio check completed")
 
         except Exception as e:
-            logger.error(f"Error in portfolio check: {e}")
+            logger.error(f"Error in portfolio check: {e}", exc_info=True)
 
     async def check_user_portfolio(self, user: User) -> None:
         """
@@ -118,7 +127,7 @@ class PortfolioMonitor:
                 await self.send_alert(user, allocation, drift_analysis)
 
         except Exception as e:
-            logger.error(f"Error checking portfolio for user {user.telegram_id}: {e}")
+            logger.error(f"Error checking portfolio for user {user.telegram_id}: {e}", exc_info=True)
 
     async def send_alert(
         self,
@@ -175,7 +184,7 @@ class PortfolioMonitor:
             logger.info(f"Alert queued for user {user.telegram_id}")
 
         except Exception as e:
-            logger.error(f"Error sending alert: {e}")
+            logger.error(f"Error sending alert: {e}", exc_info=True)
 
 
 # Global monitor instance
