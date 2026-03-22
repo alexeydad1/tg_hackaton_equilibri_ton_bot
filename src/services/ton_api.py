@@ -12,6 +12,34 @@ from src.config import settings
 logger = getLogger(__name__)
 
 
+class TonAPIRateLimiter:
+    """Rate limiter for TonAPI (1 request per second on free tier)"""
+
+    def __init__(self, rate: float = 1.0):
+        """
+        Initialize rate limiter
+
+        Args:
+            rate: Minimum seconds between requests (default: 1.0 for free tier)
+        """
+        self.rate = rate
+        self.last_request = 0.0
+        self.semaphore = asyncio.Semaphore(1)  # Ensure sequential requests
+
+    async def acquire(self) -> None:
+        """Wait until rate limit allows next request"""
+        async with self.semaphore:
+            now = asyncio.get_event_loop().time()
+            time_since_last = now - self.last_request
+
+            if time_since_last < self.rate:
+                wait_time = self.rate - time_since_last
+                logger.debug(f"Rate limiting: waiting {wait_time:.2f}s")
+                await asyncio.sleep(wait_time)
+
+            self.last_request = asyncio.get_event_loop().time()
+
+
 class TonAPIClient:
     """Client for TonAPI.io"""
 
@@ -21,6 +49,8 @@ class TonAPIClient:
         self.session: aiohttp.ClientSession | None = None
         # Cache prices for 5 minutes
         self.price_cache: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=100, ttl=300)
+        # Rate limiter: 1 request per second for free tier
+        self.rate_limiter = TonAPIRateLimiter(rate=1.0)
 
     async def __aenter__(self) -> "TonAPIClient":
         """Create aiohttp session"""
@@ -40,9 +70,12 @@ class TonAPIClient:
         return headers
 
     async def _get(self, endpoint: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Make GET request to TonAPI"""
+        """Make GET request to TonAPI with rate limiting"""
         if not self.session:
             raise RuntimeError("TonAPIClient not initialized. Use async context manager.")
+
+        # Apply rate limiting
+        await self.rate_limiter.acquire()
 
         url = f"{self.base_url}/{endpoint}"
         async with self.session.get(url, headers=self._headers(), params=params) as response:

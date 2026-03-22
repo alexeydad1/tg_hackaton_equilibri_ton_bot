@@ -67,10 +67,11 @@ class PortfolioMonitor:
 
                 logger.info(f"Checking {len(users)} users")
 
-                # Process concurrently with semaphore to limit concurrency
+                # Process sequentially or with very limited concurrency due to TonAPI rate limit (1 req/sec)
                 import asyncio
 
-                semaphore = asyncio.Semaphore(10)  # Max 10 concurrent checks
+                # Note: TonAPI free tier = 1 request/second, so we use minimal concurrency
+                semaphore = asyncio.Semaphore(2)  # Max 2 concurrent checks to be safe
 
                 async def check_with_semaphore(user):
                     async with semaphore:
