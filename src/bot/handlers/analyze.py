@@ -46,7 +46,7 @@ async def handler(message: Message, user: dict) -> None:
 
         # Generate explanation with LLM
         explanation = await llm.generate_portfolio_explanation(
-            allocation, risk_assessment, language="ru"
+            allocation, risk_assessment, language="ru", user_id=user["id"]
         )
 
         # Format response

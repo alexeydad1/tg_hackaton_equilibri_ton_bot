@@ -6,6 +6,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from src.config import settings
+from src.services.usage_tracker import RequestTimer, UsageTracker
 
 logger = getLogger(__name__)
 
@@ -26,6 +27,7 @@ class LLMService:
         portfolio: dict[str, Any],
         risk_assessment: dict[str, Any],
         language: str = "ru",
+        user_id: int | None = None,
     ) -> str:
         """
         Generate natural language explanation of portfolio status
@@ -34,6 +36,7 @@ class LLMService:
             portfolio: Portfolio allocation data
             risk_assessment: Risk assessment result
             language: "ru" or "en"
+            user_id: User ID for usage tracking
 
         Returns:
             Natural language explanation
@@ -63,17 +66,33 @@ Risk Assessment:
         prompt = self._get_explanation_prompt(language, context)
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.chat_model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a helpful crypto portfolio assistant. Explain clearly and concisely.",
+            with RequestTimer() as timer:
+                response = await self.client.chat.completions.create(
+                    model=self.chat_model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "You are a helpful crypto portfolio assistant. Explain clearly and concisely.",
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                    max_tokens=500,
+                )
+
+            # Log usage
+            if user_id and response.usage:
+                await UsageTracker.track_llm_request(
+                    user_id=user_id,
+                    request_type="portfolio_explanation",
+                    model=self.chat_model,
+                    usage_data={
+                        "prompt_tokens": response.usage.prompt_tokens,
+                        "completion_tokens": response.usage.completion_tokens,
+                        "total_tokens": response.usage.total_tokens,
                     },
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=500,
-            )
+                    response_time_ms=timer.elapsed_ms,
+                    cost_usd=0,  # TODO: Add cost calculation
+                )
 
             return response.choices[0].message.content or "Unable to generate explanation."
 
@@ -86,6 +105,7 @@ Risk Assessment:
         decision: dict[str, Any],
         portfolio: dict[str, Any],
         language: str = "ru",
+        user_id: int | None = None,
     ) -> str:
         """
         Generate explanation for rebalancing recommendation
@@ -94,6 +114,7 @@ Risk Assessment:
             decision: Rebalancing decision from RebalanceService
             portfolio: Current portfolio data
             language: "ru" or "en"
+            user_id: User ID for usage tracking
 
         Returns:
             Natural language recommendation
@@ -123,17 +144,33 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
         prompt = self._get_rebalance_prompt(language, context)
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a DeFi advisor. Explain rebalancing decisions clearly. Always mention risks.",
+            with RequestTimer() as timer:
+                response = await self.client.chat.completions.create(
+                    model=self.model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "You are a DeFi advisor. Explain rebalancing decisions clearly. Always mention risks.",
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                    max_tokens=600,
+                )
+
+            # Log usage
+            if user_id and response.usage:
+                await UsageTracker.track_llm_request(
+                    user_id=user_id,
+                    request_type="rebalance_recommendation",
+                    model=self.model,
+                    usage_data={
+                        "prompt_tokens": response.usage.prompt_tokens,
+                        "completion_tokens": response.usage.completion_tokens,
+                        "total_tokens": response.usage.total_tokens,
                     },
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=600,
-            )
+                    response_time_ms=timer.elapsed_ms,
+                    cost_usd=0,  # TODO: Add cost calculation
+                )
 
             return response.choices[0].message.content or reasoning
 
@@ -147,6 +184,7 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
         context: dict[str, Any],
         language: str = "ru",
         history: list[dict[str, str]] | None = None,
+        user_id: int | None = None,
     ) -> str:
         """
         Handle general chat queries
@@ -156,6 +194,7 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
             context: User and portfolio context
             language: "ru" or "en"
             history: Conversation history (optional)
+            user_id: User ID for usage tracking
 
         Returns:
             LLM response
@@ -184,11 +223,27 @@ Context:
         messages.append({"role": "user", "content": user_context})
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.chat_model,
-                messages=messages,
-                max_tokens=400,
-            )
+            with RequestTimer() as timer:
+                response = await self.client.chat.completions.create(
+                    model=self.chat_model,
+                    messages=messages,
+                    max_tokens=400,
+                )
+
+            # Log usage
+            if user_id and response.usage:
+                await UsageTracker.track_llm_request(
+                    user_id=user_id,
+                    request_type="chat",
+                    model=self.chat_model,
+                    usage_data={
+                        "prompt_tokens": response.usage.prompt_tokens,
+                        "completion_tokens": response.usage.completion_tokens,
+                        "total_tokens": response.usage.total_tokens,
+                    },
+                    response_time_ms=timer.elapsed_ms,
+                    cost_usd=0,  # TODO: Add cost calculation
+                )
 
             return response.choices[0].message.content or "I couldn't understand that. Try asking about your portfolio, risks, or rebalancing."
 

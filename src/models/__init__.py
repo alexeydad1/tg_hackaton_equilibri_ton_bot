@@ -4,6 +4,8 @@ from src.models.user import User, RiskProfile
 from src.models.portfolio import Portfolio
 from src.models.alert import Alert, AlertType
 from src.models.swap import SwapHistory, SwapStatus
+from src.models.llm_usage import LLMUsage
+from src.models.tonapi_usage import TonAPIUsage
 
 __all__ = [
     "Base",
@@ -19,4 +21,6 @@ __all__ = [
     "AlertType",
     "SwapHistory",
     "SwapStatus",
+    "LLMUsage",
+    "TonAPIUsage",
 ]

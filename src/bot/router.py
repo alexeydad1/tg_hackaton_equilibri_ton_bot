@@ -4,7 +4,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from src.bot.handlers import (
-    start, help, connect, analyze, status, risk, rebalance, chat
+    start, help, connect, analyze, status, risk, rebalance, chat, stats
 )
 
 # Create main router
@@ -23,6 +23,7 @@ router.message.register(rebalance.cancel_handler, Command("cancel"))
 router.message.register(rebalance.why_handler, Command("why"))
 router.message.register(chat.handler, Command("chat"))
 router.message.register(chat.exit_handler, Command("exit"))
+router.message.register(stats.handler, Command("stats"))
 
 # Register callback query handlers
 router.callback_query.register(start.risk_profile_callback, F.data.startswith("risk_"))

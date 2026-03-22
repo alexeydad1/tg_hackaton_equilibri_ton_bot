@@ -39,6 +39,8 @@ async def init_db() -> None:
     from src.models.portfolio import Portfolio  # noqa: F401
     from src.models.alert import Alert  # noqa: F401
     from src.models.swap import SwapHistory  # noqa: F401
+    from src.models.llm_usage import LLMUsage  # noqa: F401
+    from src.models.tonapi_usage import TonAPIUsage  # noqa: F401
 
     from sqlalchemy import text
 

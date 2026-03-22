@@ -68,7 +68,7 @@ async def handler(message: Message, user: dict, state: FSMContext) -> None:
         }
 
         explanation = await llm.generate_rebalance_recommendation(
-            decision, portfolio_context, language="ru"
+            decision, portfolio_context, language="ru", user_id=user["id"]
         )
 
         # Format response

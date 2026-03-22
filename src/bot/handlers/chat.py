@@ -79,7 +79,7 @@ async def message_handler(message: Message, user: dict) -> None:
                 logger.debug(f"Could not load portfolio context for user {user["telegram_id"]}: {e}")
 
         # Generate response with LLM
-        response = await llm.chat(text, context, language="ru", history=None)
+        response = await llm.chat(text, context, language="ru", history=None, user_id=user["id"])
 
         # Split long responses (Telegram limit is 4096 chars)
         if len(response) > 4000:
