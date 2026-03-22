@@ -80,6 +80,7 @@ Risk Assessment:
                 )
 
             # Log usage
+            logger.info(f"LLM response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
@@ -158,6 +159,7 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
                 )
 
             # Log usage
+            logger.info(f"LLM response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
@@ -231,6 +233,7 @@ Context:
                 )
 
             # Log usage
+            logger.info(f"LLM chat response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
