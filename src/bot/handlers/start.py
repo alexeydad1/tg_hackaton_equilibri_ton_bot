@@ -45,8 +45,9 @@ async def handler(message: Message, user: User) -> None:
     )
 
 
-async def risk_profile_callback(callback: CallbackQuery, user: User) -> None:
+async def risk_profile_callback(callback: CallbackQuery) -> None:
     """Handle risk profile selection button press"""
+    telegram_id = callback.from_user.id
     risk_choice = callback.data.replace("risk_", "")  # conservative, balanced, aggressive
 
     # Map string to RiskProfile enum
@@ -63,24 +64,30 @@ async def risk_profile_callback(callback: CallbackQuery, user: User) -> None:
         return
 
     # Update user risk profile
-    from src.models import async_session_maker
+    from src.models import async_session_maker, User
+    from sqlalchemy import select
 
     async with async_session_maker() as session:
-        user.risk_profile = selected_profile
-        session.add(user)
-        await session.commit()
-        await session.refresh(user)
+        result = await session.execute(
+            select(User).where(User.telegram_id == telegram_id)
+        )
+        user = result.scalar_one_or_none()
 
-    logger.info(f"User {user.telegram_id} selected risk profile: {selected_profile.value}")
+        if user:
+            user.risk_profile = selected_profile
+            # Set target allocation based on risk profile
+            allocation_map = {
+                RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
+                RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
+                RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
+            }
+            user.target_allocation = allocation_map[selected_profile]
 
-    # Set target allocation based on risk profile
-    allocation_map = {
-        RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
-        RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
-        RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
-    }
+            session.add(user)
+            await session.commit()
+            await session.refresh(user)
 
-    user.target_allocation = allocation_map[selected_profile]
+        logger.info(f"User {telegram_id} selected risk profile: {selected_profile.value}")
 
     await callback.answer(f"✅ Выбран: {selected_profile.value}")
 
@@ -91,7 +98,13 @@ async def risk_profile_callback(callback: CallbackQuery, user: User) -> None:
         RiskProfile.AGGRESSIVE: "🚀 Агрессивный",
     }
 
-    allocation_text = ", ".join([f"{k}: {int(v*100)}%" for k, v in user.target_allocation.items()])
+    allocation_map = {
+        RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
+        RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
+        RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
+    }
+
+    allocation_text = ", ".join([f"{k}: {int(v*100)}%" for k, v in allocation_map[selected_profile].items()])
 
     await callback.message.edit_text(
         f"{profile_names[selected_profile]}\n\n"
