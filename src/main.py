@@ -5,6 +5,7 @@ import signal
 from logging import getLogger
 
 from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
 from src.config import settings
@@ -36,7 +37,10 @@ async def main() -> None:
     logger.info("Database initialized")
 
     # Initialize bot
-    bot = Bot(token=settings.bot_token, parse_mode=ParseMode.HTML)
+    bot = Bot(
+        token=settings.bot_token,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+    )
     dp = Dispatcher()
 
     # Register middleware
