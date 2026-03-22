@@ -5,7 +5,6 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from src.models import User
 from src.services.analytics import PortfolioAnalytics
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
@@ -14,9 +13,9 @@ logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: User) -> None:
+async def handler(message: Message, user: dict) -> None:
     """Handle /analyze command - show portfolio analysis"""
-    if not user.wallet_address:
+    if not user.get("wallet_address"):
         await message.answer(
             "❌ Сначала подключите кошелек:\n/connect"
         )
@@ -31,7 +30,7 @@ async def handler(message: Message, user: User) -> None:
         llm = get_llm_service()
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user.wallet_address)
+        portfolio_data = await tonapi.get_portfolio(user["wallet_address"])
 
         if not portfolio_data:
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
@@ -42,7 +41,7 @@ async def handler(message: Message, user: User) -> None:
 
         # Assess risk
         risk_assessment = analytics.assess_risk_level(
-            allocation, user.risk_profile.value
+            allocation, user["risk_profile"]
         )
 
         # Generate explanation with LLM
@@ -68,7 +67,7 @@ async def handler(message: Message, user: User) -> None:
 
 ⚠️ <b>Риск:</b> {risk_assessment.get('level', 'UNKNOWN')}
 📈 <b>Оценка риска:</b> {risk_assessment.get('score', 0)}/100
-{'✅' if risk_assessment.get('matches_profile') else '⚠️'} <b>Профиль:</b> {user.risk_profile.value}
+{'✅' if risk_assessment.get('matches_profile') else '⚠️'} <b>Профиль:</b> {user["risk_profile"]}
 
 💬 <b>Анализ AI:</b>
 {explanation}
@@ -77,5 +76,5 @@ async def handler(message: Message, user: User) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        logger.error(f"Analysis error for user {user.telegram_id}: {e}", exc_info=True)
+        logger.error(f"Analysis error for user {user["telegram_id"]}: {e}", exc_info=True)
         await message.answer("❌ Ошибка при анализе портфеля. Попробуйте позже.")

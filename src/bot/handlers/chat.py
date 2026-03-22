@@ -14,7 +14,7 @@ logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: User) -> None:
+async def handler(message: Message, user: dict) -> None:
     """Handle /chat command - enable chat mode"""
     await message.answer(
         "💬 <b>Режим чата активирован!</b>\n\n"
@@ -32,7 +32,7 @@ async def handler(message: Message, user: User) -> None:
     # For MVP, we'll use a simple message handler.
 
 
-async def message_handler(message: Message, user: User) -> None:
+async def message_handler(message: Message, user: dict) -> None:
     """Handle text messages when in chat mode"""
     # For MVP, we'll treat any non-command message as a chat message
     # In production, check user state for chat mode
@@ -49,17 +49,17 @@ async def message_handler(message: Message, user: User) -> None:
 
         # Build context from user data
         context = {
-            "risk_profile": user.risk_profile.value,
-            "target_allocation": user.target_allocation,
+            "risk_profile": user["risk_profile"],
+            "target_allocation": user["target_allocation"],
         }
 
         # Add portfolio data if wallet connected
-        if user.wallet_address:
+        if user.get("wallet_address"):
             try:
                 tonapi = await get_tonapi()
                 analytics = PortfolioAnalytics(tonapi)
 
-                portfolio_data = await tonapi.get_portfolio(user.wallet_address)
+                portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
                 if portfolio_data:
                     allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
 
@@ -70,13 +70,13 @@ async def message_handler(message: Message, user: User) -> None:
                     for symbol, data in allocation.get("tokens", {}).items():
                         current_pct[symbol] = data.get("percentage", 0)
 
-                    target_pct = {k: v * 100 for k, v in user.target_allocation.items()}
+                    target_pct = {k: v * 100 for k, v in user["target_allocation"].items()}
                     drift = await analytics.calculate_drift(current_pct, target_pct)
 
                     context["max_drift"] = drift.get("max_drift", 0)
 
             except Exception as e:
-                logger.debug(f"Could not load portfolio context for user {user.telegram_id}: {e}")
+                logger.debug(f"Could not load portfolio context for user {user["telegram_id"]}: {e}")
 
         # Generate response with LLM
         response = await llm.chat(text, context, language="ru", history=None)
@@ -90,7 +90,7 @@ async def message_handler(message: Message, user: User) -> None:
             await message.answer(response)
 
     except Exception as e:
-        logger.error(f"Chat error for user {user.telegram_id}: {e}", exc_info=True)
+        logger.error(f"Chat error for user {user["telegram_id"]}: {e}", exc_info=True)
         await message.answer(
             "❌ Ошибка при обработке сообщения. Попробуйте переформулировать вопрос."
         )

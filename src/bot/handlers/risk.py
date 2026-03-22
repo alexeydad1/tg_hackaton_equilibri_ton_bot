@@ -14,9 +14,9 @@ logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: User) -> None:
+async def handler(message: Message, user: dict) -> None:
     """Handle /risk command - show risk assessment"""
-    if not user.wallet_address:
+    if not user.get("wallet_address"):
         await message.answer(
             "❌ Сначала подключите кошелек:\n/connect"
         )
@@ -31,7 +31,7 @@ async def handler(message: Message, user: User) -> None:
         llm = get_llm_service()
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user.wallet_address)
+        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
 
         if not portfolio_data:
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
@@ -42,7 +42,7 @@ async def handler(message: Message, user: User) -> None:
 
         # Assess risk
         risk_assessment = analytics.assess_risk_level(
-            allocation, user.risk_profile.value
+            allocation, user["risk_profile"]
         )
 
         # Format response
@@ -63,7 +63,7 @@ async def handler(message: Message, user: User) -> None:
         response = f"""
 ⚠️ <b>Оценка рисков</b>
 
-🎯 <b>Ваш профиль:</b> {user.risk_profile.value}
+🎯 <b>Ваш профиль:</b> {user["risk_profile"]}
 {risk_emojis.get(risk_level, "⚪")} <b>Текущий риск:</b> {risk_level}
 📊 <b>Балл риска:</b> {risk_score}/100
 
@@ -78,5 +78,5 @@ async def handler(message: Message, user: User) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        logger.error(f"Risk assessment error for user {user.telegram_id}: {e}", exc_info=True)
+        logger.error(f"Risk assessment error for user {user["telegram_id"]}: {e}", exc_info=True)
         await message.answer("❌ Ошибка при оценке рисков. Попробуйте позже.")

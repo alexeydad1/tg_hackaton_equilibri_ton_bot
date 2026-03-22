@@ -13,9 +13,9 @@ logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: User) -> None:
+async def handler(message: Message, user: dict) -> None:
     """Handle /status command - show drift from target allocation"""
-    if not user.wallet_address:
+    if not user.get("wallet_address"):
         await message.answer(
             "❌ Сначала подключите кошелек:\n/connect"
         )
@@ -29,7 +29,7 @@ async def handler(message: Message, user: User) -> None:
         analytics = PortfolioAnalytics(tonapi)
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user.wallet_address)
+        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
 
         if not portfolio_data:
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
@@ -44,7 +44,7 @@ async def handler(message: Message, user: User) -> None:
             current_pct[symbol] = data.get("percentage", 0)
 
         # Calculate drift
-        target_pct = {k: v * 100 for k, v in user.target_allocation.items()}
+        target_pct = {k: v * 100 for k, v in user["target_allocation"].items()}
         drift_analysis = await analytics.calculate_drift(current_pct, target_pct)
 
         # Format response
@@ -85,5 +85,5 @@ async def handler(message: Message, user: User) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        logger.error(f"Status error for user {user.telegram_id}: {e}", exc_info=True)
+        logger.error(f"Status error for user {user["telegram_id"]}: {e}", exc_info=True)
         await message.answer("❌ Ошибка при проверке статуса. Попробуйте позже.")

@@ -5,20 +5,20 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from src.models import User
 from src.utils.validation import validate_ton_address
 
 logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: User) -> None:
+async def handler(message: Message, user: dict) -> None:
     """Handle /connect command"""
     # If user already has wallet, show current
-    if user.wallet_address:
+    if user.get("wallet_address"):
+        wallet = user["wallet_address"]
         await message.answer(
             f"🔗 <b>Кошелек уже подключен</b>\n\n"
-            f"Адрес: <code>{user.wallet_address[:10]}...{user.wallet_address[-6:]}</code>\n\n"
+            f"Адрес: <code>{wallet[:10]}...{wallet[-6:]}</code>\n\n"
             f"Чтобы изменить, введите новый адрес:",
             parse_mode="HTML"
         )

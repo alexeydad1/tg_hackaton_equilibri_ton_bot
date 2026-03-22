@@ -22,9 +22,9 @@ class RebalanceFlow(StatesGroup):
     waiting_confirmation = State()
 
 
-async def handler(message: Message, user: User, state: FSMContext) -> None:
+async def handler(message: Message, user: dict, state: FSMContext) -> None:
     """Handle /rebalance command - show rebalancing recommendation"""
-    if not user.wallet_address:
+    if not user.get("wallet_address"):
         await message.answer(
             "❌ Сначала подключите кошелек:\n/connect"
         )
@@ -40,7 +40,7 @@ async def handler(message: Message, user: User, state: FSMContext) -> None:
         llm = get_llm_service()
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user.wallet_address)
+        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
 
         if not portfolio_data:
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
@@ -56,7 +56,7 @@ async def handler(message: Message, user: User, state: FSMContext) -> None:
 
         # Make rebalancing decision
         decision = await rebalance_service.should_rebalance(
-            user.target_allocation, current_pct
+            user["target_allocation"], current_pct
         )
 
         should_rebalance = decision.get("should_rebalance", False)
@@ -79,7 +79,7 @@ async def handler(message: Message, user: User, state: FSMContext) -> None:
             # Generate rebalancing plan
             plan = await rebalance_service.generate_rebalance_plan(
                 portfolio_data,
-                user.target_allocation,
+                user["target_allocation"],
                 total_value,
             )
 
@@ -137,11 +137,11 @@ async def handler(message: Message, user: User, state: FSMContext) -> None:
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
-        logger.error(f"Rebalance error for user {user.telegram_id}: {e}", exc_info=True)
+        logger.error(f"Rebalance error for user {user["telegram_id"]}: {e}", exc_info=True)
         await message.answer("❌ Ошибка при ребалансировке. Попробуйте позже.")
 
 
-async def approve_handler(message: Message, user: User, state: FSMContext) -> None:
+async def approve_handler(message: Message, user: dict, state: FSMContext) -> None:
     """Handle /approve - confirm rebalancing"""
     if await state.get_state() != RebalanceFlow.waiting_confirmation:
         await message.answer("❌ Нет активной ребалансировки для подтверждения.")
@@ -191,7 +191,7 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
 
 
-async def why_handler(message: Message, user: User, state: FSMContext) -> None:
+async def why_handler(message: Message, user: dict, state: FSMContext) -> None:
     """Handle /why - explain rebalancing decision"""
     if await state.get_state() != RebalanceFlow.waiting_confirmation:
         await message.answer("❌ Нет активной ребалансировки.")
