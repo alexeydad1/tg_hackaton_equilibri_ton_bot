@@ -73,10 +73,16 @@ class UserMiddleware(BaseMiddleware):
         # Get or create user
         try:
             user_data = await get_or_create_user(telegram_id)
-            # Add user to data
             data["user"] = user_data
         except Exception as e:
             logger.error(f"Error getting user {telegram_id}: {e}", exc_info=True)
-            # Continue without user if database fails
+            # Create minimal user dict to avoid handler errors
+            data["user"] = {
+                "id": None,
+                "telegram_id": telegram_id,
+                "wallet_address": None,
+                "risk_profile": "BALANCED",
+                "target_allocation": {"TON": 0.5, "USDT": 0.5},
+            }
 
         return await handler(event, data)
