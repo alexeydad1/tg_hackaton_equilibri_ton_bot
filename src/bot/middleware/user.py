@@ -57,13 +57,18 @@ class UserMiddleware(BaseMiddleware):
         # Get user from event (works for both Message and CallbackQuery)
         from_user = None
 
-        if hasattr(event, "from_user"):
+        # Try different event types
+        if hasattr(event, "message") and event.message:
+            # Update object with message
+            from_user = event.message.from_user
+        elif hasattr(event, "from_user"):
+            # Message or CallbackQuery
             from_user = event.from_user
         elif isinstance(event, CallbackQuery):
-            # CallbackQuery has from_user attribute directly
+            # CallbackQuery explicitly
             from_user = getattr(event, "from_user", None)
             if not from_user and hasattr(event, "message"):
-                from_user = event.message.from_user
+                from_user = event.message.from_user if event.message else None
 
         # Always add user to data - middleware MUST provide this parameter
         telegram_id = None
@@ -87,14 +92,7 @@ class UserMiddleware(BaseMiddleware):
                 }
                 logger.warning(f"Middleware: created dummy user with id=None for telegram_id={telegram_id}")
         else:
-            # No from_user available - create dummy user dict
-            logger.warning(f"No from_user in event {type(event).__name__}")
-            data["user"] = {
-                "id": None,
-                "telegram_id": None,
-                "wallet_address": None,
-                "risk_profile": "BALANCED",
-                "target_allocation": {"TON": 0.5, "USDT": 0.5},
-            }
-
-        return await handler(event, data)
+            # No from_user available - skip middleware for system events
+            # Don't add user to data - handlers that don't need user should handle this
+            logger.debug(f"No from_user in event {type(event).__name__}, skipping middleware")
+            return await handler(event, data)
