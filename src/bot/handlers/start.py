@@ -45,7 +45,7 @@ async def handler(message: Message, user: User) -> None:
     )
 
 
-async def risk_profile_callback(callback: CallbackQuery) -> None:
+async def risk_profile_callback(callback: CallbackQuery, user: User | None = None) -> None:
     """Handle risk profile selection button press"""
     telegram_id = callback.from_user.id
     risk_choice = callback.data.replace("risk_", "")  # conservative, balanced, aggressive
