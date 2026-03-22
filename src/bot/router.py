@@ -24,5 +24,8 @@ router.message.register(rebalance.why_handler, Command("why"))
 router.message.register(chat.handler, Command("chat"))
 router.message.register(chat.exit_handler, Command("exit"))
 
+# Register callback query handlers
+router.callback_query.register(start.risk_profile_callback, F.data.startswith("risk_"))
+
 # Register text message handler for chat (must be last - lowest priority)
 router.message.register(chat.message_handler, F.text)
