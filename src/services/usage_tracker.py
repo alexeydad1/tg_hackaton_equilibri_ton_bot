@@ -1,5 +1,6 @@
 """Usage tracking service for LLM and TonAPI requests"""
 import time
+from datetime import datetime, timedelta
 from logging import getLogger
 from typing import Any
 
@@ -73,7 +74,6 @@ class UsageTracker:
     async def get_llm_stats(user_id: int | None = None, days: int = 7) -> dict[str, Any]:
         """Get LLM usage statistics"""
         from sqlalchemy import func, select
-        from datetime import timedelta
 
         try:
             async with async_session_maker() as session:
@@ -132,7 +132,6 @@ class UsageTracker:
     async def get_tonapi_stats(user_id: int | None = None, days: int = 7) -> dict[str, Any]:
         """Get TonAPI usage statistics"""
         from sqlalchemy import func, select
-        from datetime import timedelta, datetime
 
         try:
             async with async_session_maker() as session:
