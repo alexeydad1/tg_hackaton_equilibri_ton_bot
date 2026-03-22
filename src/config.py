@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     # OpenAI
     openai_api_key: str = Field(..., description="OpenAI API key")
+    openai_base_url: str = Field(..., description="OpenAI Base URL")
 
     # TON API
     tonapi_key: str | None = Field(default=None, description="TonAPI key (optional for free tier)")

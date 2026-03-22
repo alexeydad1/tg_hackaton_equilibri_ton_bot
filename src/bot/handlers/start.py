@@ -45,7 +45,7 @@ async def handler(message: Message, user: User) -> None:
     )
 
 
-async def risk_profile_callback(callback: CallbackQuery, user: User | None = None) -> None:
+async def risk_profile_callback(callback: CallbackQuery, user: dict | None = None) -> None:
     """Handle risk profile selection button press"""
     telegram_id = callback.from_user.id
     risk_choice = callback.data.replace("risk_", "")  # conservative, balanced, aggressive
@@ -71,21 +71,21 @@ async def risk_profile_callback(callback: CallbackQuery, user: User | None = Non
         result = await session.execute(
             select(User).where(User.telegram_id == telegram_id)
         )
-        user = result.scalar_one_or_none()
+        db_user = result.scalar_one_or_none()
 
-        if user:
-            user.risk_profile = selected_profile
+        if db_user:
+            db_user.risk_profile = selected_profile
             # Set target allocation based on risk profile
             allocation_map = {
                 RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
                 RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
                 RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
             }
-            user.target_allocation = allocation_map[selected_profile]
+            db_user.target_allocation = allocation_map[selected_profile]
 
-            session.add(user)
+            session.add(db_user)
             await session.commit()
-            await session.refresh(user)
+            await session.refresh(db_user)
 
         logger.info(f"User {telegram_id} selected risk profile: {selected_profile.value}")
 

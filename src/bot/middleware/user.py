@@ -33,13 +33,16 @@ async def get_or_create_user(telegram_id: int) -> User:
             await session.refresh(user)
             logger.info(f"Created new user: {telegram_id}")
 
-        # Detach from session to avoid lazy loading issues
-        # We need to create a new User object with the data
-        from sqlalchemy.orm import make_transient
+        # Don't detach - let's create a simple dict instead
+        user_data = {
+            "id": user.id,
+            "telegram_id": user.telegram_id,
+            "wallet_address": user.wallet_address,
+            "risk_profile": user.risk_profile,
+            "target_allocation": user.target_allocation,
+        }
 
-        session.expunge(user)  # Detach from session
-
-    return user
+    return user_data
 
 
 class UserMiddleware(BaseMiddleware):
@@ -56,22 +59,24 @@ class UserMiddleware(BaseMiddleware):
 
         if hasattr(event, "from_user"):
             from_user = event.from_user
-        elif isinstance(event, CallbackQuery) and hasattr(event, "message"):
-            from_user = event.message.from_user
+        elif isinstance(event, CallbackQuery):
+            # CallbackQuery has from_user attribute directly
+            from_user = getattr(event, "from_user", None)
+            if not from_user and hasattr(event, "message"):
+                from_user = event.message.from_user
 
         if not from_user:
             return await handler(event, data)
 
         telegram_id = from_user.id
 
-        # Get or create user (don't use context manager)
+        # Get or create user
         try:
-            user = await get_or_create_user(telegram_id)
+            user_data = await get_or_create_user(telegram_id)
+            # Add user to data
+            data["user"] = user_data
         except Exception as e:
             logger.error(f"Error getting user {telegram_id}: {e}", exc_info=True)
-            return await handler(event, data)
-
-        # Add user to data
-        data["user"] = user
+            # Continue without user if database fails
 
         return await handler(event, data)

@@ -14,7 +14,10 @@ class LLMService:
     """OpenAI GPT integration for chat and explanations"""
 
     def __init__(self) -> None:
-        self.client = AsyncOpenAI(api_key=settings.openai_api_key)
+        self.client = AsyncOpenAI(
+            api_key=settings.openai_api_key,
+            base_url=settings.openai_base_url
+        )
         self.model = "gpt-4o"  # For reasoning
         self.chat_model = "gpt-4o-mini"  # For faster chat
 
