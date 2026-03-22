@@ -38,7 +38,7 @@ class UsageTracker:
                 )
                 session.add(usage)
                 await session.commit()
-                logger.debug(f"Logged LLM usage: {request_type} - {usage_data.get('total_tokens', 0)} tokens")
+                logger.info(f"Logged LLM usage: user_id={user_id}, type={request_type}, tokens={usage_data.get('total_tokens', 0)}")
         except Exception as e:
             logger.error(f"Failed to log LLM usage: {e}", exc_info=True)
 
@@ -66,7 +66,7 @@ class UsageTracker:
                 )
                 session.add(usage)
                 await session.commit()
-                logger.debug(f"Logged TonAPI request: {method} {endpoint} - {status_code}")
+                logger.info(f"Logged TonAPI request: {method} {endpoint} - status={status_code}")
         except Exception as e:
             logger.error(f"Failed to log TonAPI usage: {e}", exc_info=True)
 
