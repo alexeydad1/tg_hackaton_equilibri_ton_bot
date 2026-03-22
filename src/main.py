@@ -43,9 +43,9 @@ async def main() -> None:
     )
     dp = Dispatcher()
 
-    # Register middleware
+    # Register middleware (order matters - last registered runs first)
+    dp.update.outer_middleware(RateLimitMiddleware(limit=10, window=60))
     dp.update.middleware(UserMiddleware())
-    dp.update.middleware(RateLimitMiddleware(limit=10, window=60))
 
     # Register router
     dp.include_router(router)
