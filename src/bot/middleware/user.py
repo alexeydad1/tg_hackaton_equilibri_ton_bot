@@ -65,21 +65,31 @@ class UserMiddleware(BaseMiddleware):
             if not from_user and hasattr(event, "message"):
                 from_user = event.message.from_user
 
-        if not from_user:
-            return await handler(event, data)
+        # Always add user to data - middleware MUST provide this parameter
+        telegram_id = None
 
-        telegram_id = from_user.id
-
-        # Get or create user
-        try:
-            user_data = await get_or_create_user(telegram_id)
-            data["user"] = user_data
-        except Exception as e:
-            logger.error(f"Error getting user {telegram_id}: {e}", exc_info=True)
-            # Create minimal user dict to avoid handler errors
+        if from_user:
+            telegram_id = from_user.id
+            # Get or create user from database
+            try:
+                user_data = await get_or_create_user(telegram_id)
+                data["user"] = user_data
+            except Exception as e:
+                logger.error(f"Error getting user {telegram_id}: {e}", exc_info=True)
+                # Create minimal user dict to avoid handler errors
+                data["user"] = {
+                    "id": None,
+                    "telegram_id": telegram_id,
+                    "wallet_address": None,
+                    "risk_profile": "BALANCED",
+                    "target_allocation": {"TON": 0.5, "USDT": 0.5},
+                }
+        else:
+            # No from_user available - create dummy user dict
+            logger.warning(f"No from_user in event {type(event).__name__}")
             data["user"] = {
                 "id": None,
-                "telegram_id": telegram_id,
+                "telegram_id": None,
                 "wallet_address": None,
                 "risk_profile": "BALANCED",
                 "target_allocation": {"TON": 0.5, "USDT": 0.5},
