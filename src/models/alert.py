@@ -26,7 +26,7 @@ class Alert(Base):
     )
     alert_type: Mapped[AlertType] = mapped_column(SQLEnum(AlertType), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
-    sent_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc).replace(tinfo=None), nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     acknowledged: Mapped[bool] = mapped_column(default=False, nullable=False)
 
     def __repr__(self) -> str:
