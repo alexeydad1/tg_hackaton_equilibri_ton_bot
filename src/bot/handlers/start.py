@@ -1,17 +1,20 @@
 """Start command handler - onboarding flow"""
-from aiogram import Router
-from aiogram.filters import Command
-from aiogram.types import Message
+from logging import getLogger
 
+from aiogram import Router, F
+from aiogram.filters import Command
+from aiogram.types import Message, CallbackQuery
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models import User, RiskProfile
 from src.bot.handlers.help import handler as help_handler
 
+logger = getLogger(__name__)
 router = Router()
-start_router = Router()
 
 
-async def handler(message: Message) -> None:
+async def handler(message: Message, user: User) -> None:
     """Handle /start command - begin onboarding"""
-    user_id = message.from_user.id
     user_name = message.from_user.first_name
 
     welcome_text = f"""
@@ -40,3 +43,66 @@ async def handler(message: Message) -> None:
         "Какой риск тебе подходит?",
         reply_markup=keyboard
     )
+
+
+async def risk_profile_callback(callback: CallbackQuery, user: User) -> None:
+    """Handle risk profile selection button press"""
+    risk_choice = callback.data.replace("risk_", "")  # conservative, balanced, aggressive
+
+    # Map string to RiskProfile enum
+    risk_map = {
+        "conservative": RiskProfile.CONSERVATIVE,
+        "balanced": RiskProfile.BALANCED,
+        "aggressive": RiskProfile.AGGRESSIVE,
+    }
+
+    selected_profile = risk_map.get(risk_choice)
+
+    if not selected_profile:
+        await callback.answer("❌ Неверный выбор")
+        return
+
+    # Update user risk profile
+    from src.models import async_session_maker
+
+    async with async_session_maker() as session:
+        user.risk_profile = selected_profile
+        session.add(user)
+        await session.commit()
+        await session.refresh(user)
+
+    logger.info(f"User {user.telegram_id} selected risk profile: {selected_profile.value}")
+
+    # Set target allocation based on risk profile
+    allocation_map = {
+        RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
+        RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
+        RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
+    }
+
+    user.target_allocation = allocation_map[selected_profile]
+
+    await callback.answer(f"✅ Выбран: {selected_profile.value}")
+
+    # Send confirmation message
+    profile_names = {
+        RiskProfile.CONSERVATIVE: "🛡️ Консервативный",
+        RiskProfile.BALANCED: "⚖️ Балансированный",
+        RiskProfile.AGGRESSIVE: "🚀 Агрессивный",
+    }
+
+    allocation_text = ", ".join([f"{k}: {int(v*100)}%" for k, v in user.target_allocation.items()])
+
+    await callback.message.edit_text(
+        f"{profile_names[selected_profile]}\n\n"
+        f"📊 <b>Цевое распределение:</b>\n"
+        f"{allocation_text}\n\n"
+        f"✅ Профиль настроен!\n\n"
+        f"🔗 <b>Следующий шаг:</b> подключите кошелек:\n"
+        f"<code>/connect</code>",
+        parse_mode="HTML"
+    )
+
+
+# Register callback handlers
+router.callback_query.register(risk_profile_callback, F.data.startswith("risk_"))
