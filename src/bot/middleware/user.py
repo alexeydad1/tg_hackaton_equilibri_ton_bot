@@ -74,6 +74,7 @@ class UserMiddleware(BaseMiddleware):
             try:
                 user_data = await get_or_create_user(telegram_id)
                 data["user"] = user_data
+                logger.info(f"Middleware: user_id={user_data.get('id')}, telegram_id={telegram_id}")
             except Exception as e:
                 logger.error(f"Error getting user {telegram_id}: {e}", exc_info=True)
                 # Create minimal user dict to avoid handler errors
@@ -84,6 +85,7 @@ class UserMiddleware(BaseMiddleware):
                     "risk_profile": "BALANCED",
                     "target_allocation": {"TON": 0.5, "USDT": 0.5},
                 }
+                logger.warning(f"Middleware: created dummy user with id=None for telegram_id={telegram_id}")
         else:
             # No from_user available - create dummy user dict
             logger.warning(f"No from_user in event {type(event).__name__}")
