@@ -11,11 +11,12 @@ from src.models import async_session_maker, User, RiskProfile
 logger = getLogger(__name__)
 
 
-async def get_or_create_user(telegram_id: int) -> User:
+async def get_or_create_user(telegram_id: int) -> dict:
     """Get or create user from database"""
     from sqlalchemy import select
 
-    async with async_session_maker() as session:
+    session = async_session_maker()
+    try:
         result = await session.execute(
             select(User).where(User.telegram_id == telegram_id)
         )
@@ -33,7 +34,7 @@ async def get_or_create_user(telegram_id: int) -> User:
             await session.refresh(user)
             logger.info(f"Created new user: {telegram_id}")
 
-        # Don't detach - let's create a simple dict instead
+        # Create dict before closing session
         user_data = {
             "id": user.id,
             "telegram_id": user.telegram_id,
@@ -41,8 +42,9 @@ async def get_or_create_user(telegram_id: int) -> User:
             "risk_profile": user.risk_profile,
             "target_allocation": user.target_allocation,
         }
-
-    return user_data
+        return user_data
+    finally:
+        await session.close()
 
 
 class UserMiddleware(BaseMiddleware):
