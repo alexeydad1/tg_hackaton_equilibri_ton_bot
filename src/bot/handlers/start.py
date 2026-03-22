@@ -4,7 +4,6 @@ from logging import getLogger
 from aiogram import Router, F
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import User, RiskProfile
 from src.bot.handlers.help import handler as help_handler
@@ -13,7 +12,7 @@ logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: User) -> None:
+async def handler(message: Message) -> None:
     """Handle /start command - begin onboarding"""
     user_name = message.from_user.first_name
 
@@ -45,7 +44,7 @@ async def handler(message: Message, user: User) -> None:
     )
 
 
-async def risk_profile_callback(callback: CallbackQuery, user: dict | None = None) -> None:
+async def risk_profile_callback(callback: CallbackQuery) -> None:
     """Handle risk profile selection button press"""
     telegram_id = callback.from_user.id
     risk_choice = callback.data.replace("risk_", "")  # conservative, balanced, aggressive
@@ -67,27 +66,38 @@ async def risk_profile_callback(callback: CallbackQuery, user: dict | None = Non
     from src.models import async_session_maker, User
     from sqlalchemy import select
 
-    async with async_session_maker() as session:
-        result = await session.execute(
-            select(User).where(User.telegram_id == telegram_id)
-        )
-        db_user = result.scalar_one_or_none()
+    try:
+        async with async_session_maker() as session:
+            result = await session.execute(
+                select(User).where(User.telegram_id == telegram_id)
+            )
+            user = result.scalar_one_or_none()
 
-        if db_user:
-            db_user.risk_profile = selected_profile
-            # Set target allocation based on risk profile
-            allocation_map = {
-                RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
-                RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
-                RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
-            }
-            db_user.target_allocation = allocation_map[selected_profile]
+            if not user:
+                # Create user if doesn't exist
+                user = User(
+                    telegram_id=telegram_id,
+                    risk_profile=selected_profile,
+                    target_allocation={"TON": 0.5, "USDT": 0.5},
+                )
+                session.add(user)
+            else:
+                user.risk_profile = selected_profile
+                # Set target allocation based on risk profile
+                allocation_map = {
+                    RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
+                    RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
+                    RiskProfile.AGGRESSIVE: {"TON": 0.70, "USDT": 0.30},
+                }
+                user.target_allocation = allocation_map[selected_profile]
 
-            session.add(db_user)
             await session.commit()
-            await session.refresh(db_user)
 
         logger.info(f"User {telegram_id} selected risk profile: {selected_profile.value}")
+    except Exception as e:
+        logger.error(f"Error updating user {telegram_id}: {e}", exc_info=True)
+        await callback.answer("❌ Ошибка сохранения")
+        return
 
     await callback.answer(f"✅ Выбран: {selected_profile.value}")
 
@@ -106,15 +116,18 @@ async def risk_profile_callback(callback: CallbackQuery, user: dict | None = Non
 
     allocation_text = ", ".join([f"{k}: {int(v*100)}%" for k, v in allocation_map[selected_profile].items()])
 
-    await callback.message.edit_text(
-        f"{profile_names[selected_profile]}\n\n"
-        f"📊 <b>Цевое распределение:</b>\n"
-        f"{allocation_text}\n\n"
-        f"✅ Профиль настроен!\n\n"
-        f"🔗 <b>Следующий шаг:</b> подключите кошелек:\n"
-        f"<code>/connect</code>",
-        parse_mode="HTML"
-    )
+    try:
+        await callback.message.edit_text(
+            f"{profile_names[selected_profile]}\n\n"
+            f"📊 <b>Цевое распределение:</b>\n"
+            f"{allocation_text}\n\n"
+            f"✅ Профиль настроен!\n\n"
+            f"🔗 <b>Следующий шаг:</b> подключите кошелек:\n"
+            f"<code>/connect</code>",
+            parse_mode="HTML"
+        )
+    except Exception as e:
+        logger.error(f"Error editing message: {e}", exc_info=True)
 
 
 # Register callback handlers
