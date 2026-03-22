@@ -33,7 +33,7 @@ class SwapHistory(Base):
         SQLEnum(SwapStatus), default=SwapStatus.PENDING, nullable=False
     )
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
 
     def __repr__(self) -> str:
         return f"<SwapHistory(id={self.id}, user_id={self.user_id}, from={self.from_token}, to={self.to_token})>"
