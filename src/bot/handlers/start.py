@@ -45,7 +45,7 @@ async def handler(message: Message) -> None:
     )
 
 
-async def risk_profile_callback(callback: CallbackQuery, user: dict) -> None:
+async def risk_profile_callback(callback: CallbackQuery) -> None:
     """Handle risk profile selection button press"""
     telegram_id = callback.from_user.id
     risk_choice = callback.data.replace("risk_", "")  # conservative, balanced, aggressive
@@ -67,6 +67,7 @@ async def risk_profile_callback(callback: CallbackQuery, user: dict) -> None:
     from src.models import async_session_maker, User
     from sqlalchemy import select, update
 
+    wallet_address = None
     try:
         async with async_session_maker() as session:
             result = await session.execute(
@@ -170,7 +171,7 @@ router.callback_query.register(risk_profile_callback, F.data.startswith("risk_")
 
 
 # Menu command callbacks (after risk profile selection)
-async def menu_command_callback(callback: CallbackQuery, user: dict) -> None:
+async def menu_command_callback(callback: CallbackQuery) -> None:
     """Handle menu command buttons"""
     command = callback.data.replace("cmd_", "")
 
@@ -185,12 +186,34 @@ async def menu_command_callback(callback: CallbackQuery, user: dict) -> None:
     handler = command_handlers.get(command)
     if handler:
         await callback.answer()
+        # Get user from database
+        from src.models import async_session_maker, User
+        from sqlalchemy import select
+
+        async with async_session_maker() as session:
+            result = await session.execute(
+                select(User).where(User.telegram_id == callback.from_user.id)
+            )
+            user_obj = result.scalar_one_or_none()
+
+            if not user_obj:
+                await callback.message.answer("❌ Пользователь не найден. Нажмите /start")
+                return
+
+            user_data = {
+                "id": user_obj.id,
+                "telegram_id": user_obj.telegram_id,
+                "wallet_address": user_obj.wallet_address,
+                "risk_profile": user_obj.risk_profile,
+                "target_allocation": user_obj.target_allocation,
+            }
+
         # Create a fake message object from the callback
         from aiogram.types import Message
         fake_message = Message(message_id=callback.message.message_id)
         fake_message.from_user = callback.from_user
         fake_message.chat = callback.message.chat
-        await handler(fake_message, user)
+        await handler(fake_message, user_data)
     else:
         await callback.answer("❌ Команда не найдена")
 
