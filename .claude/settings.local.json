@@ -39,7 +39,14 @@
       "Bash(docker-compose up:*)",
       "Bash(docker-compose down:*)",
       "Bash(find src:*)",
-      "Bash(docker-compose build:*)"
+      "Bash(docker-compose build:*)",
+      "mcp__web-reader__webReader",
+      "WebSearch",
+      "Bash(curl -s \"https://tonapi.io/v2/accounts/UQCKoN_VJxMHQv5JNCM30TSexoLedPhmzF6BSK8gZhut71Uw/jettons\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")",
+      "Bash(curl -s https://tonapi.io/v2/accounts/UQCKoN_VJxMHQv5JNCM30TSexoLedPhmzF6BSK8gZhut71Uw/jettons -H 'Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A')",
+      "Bash(curl -s \"https://tonapi.io/v2/accounts/UQCKoN_VJxMHQv5JNCM30TSexoLedPhmzF6BSK8gZhut71Uw/jettons?currencies=usd\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")",
+      "Bash(curl -s \"https://tonapi.io/v2/rates?tokens=TON\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")",
+      "Bash(curl -s \"https://tonapi.io/v2/rates?currencies=usd&tokens=TON\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")"
     ]
   }
 }

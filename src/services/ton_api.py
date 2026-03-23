@@ -138,10 +138,8 @@ class TonAPIClient:
         """Get all jettons for address"""
         try:
             logger.info(f"Fetching portfolio for address: {address[:10]}...{address[-6:]}")
-            data = await self._get(f"accounts/{address}/jettons", user_id=user_id)
-
-            # Log full response for debugging
-            logger.info(f"TonAPI raw response keys: {list(data.keys())}")
+            # Add currencies=usd parameter to get prices
+            data = await self._get(f"accounts/{address}/jettons", params={"currencies": "usd"}, user_id=user_id)
 
             # TonAPI v2 returns 'balances' not 'jettons'
             jettons = data.get("balances", [])
@@ -159,18 +157,15 @@ class TonAPIClient:
                 if balance == 0:
                     continue
 
-                # Get price from TonAPI v2 format
+                # Get price from TonAPI v2 format: price.prices.USD
                 price_usd = Decimal(0)
                 try:
                     price_data = jetton.get("price", {})
                     if price_data and isinstance(price_data, dict):
-                        # Try different price fields
-                        if "usd_price" in price_data:
-                            price_usd = Decimal(str(price_data["usd_price"]))
-                        elif "price_usd" in price_data:
-                            price_usd = Decimal(str(price_data["price_usd"]))
-                        elif "prices" in price_data and len(price_data["prices"]) > 0:
-                            price_usd = Decimal(str(price_data["prices"][0]))
+                        prices_obj = price_data.get("prices", {})
+                        if isinstance(prices_obj, dict) and "USD" in prices_obj:
+                            price_usd = Decimal(str(prices_obj["USD"]))
+                            logger.debug(f"Price from price.prices.USD: {price_usd}")
                 except Exception as e:
                     logger.debug(f"Error extracting price for jetton: {e}")
 
@@ -205,26 +200,26 @@ class TonAPIClient:
             return Decimal(self.price_cache[token_address].get("price", "0"))
 
         try:
-            # For native TON, use global rates endpoint
+            # For native TON, use rates endpoint with currencies param
             if token_address == "TON":
-                data = await self._get("rates")
-                prices = data.get("rates", [])
-                # Find TON price
-                for rate in prices:
-                    if rate.get("token") == "TON":
-                        price = rate.get("prices", [{}])[0].get("price", "0")
-                        break
-                else:
-                    price = "0"
+                data = await self._get("rates", params={"currencies": "usd", "tokens": "TON"})
+                rates = data.get("rates", {})
+                ton_data = rates.get("TON", {})
+                prices = ton_data.get("prices", {})
+                price = prices.get("USD", "0")
                 logger.info(f"TON price from API: ${price}")
             else:
-                # For jettons, use token price endpoint
-                data = await self._get(f"tokens/{token_address}/price")
-                prices = data.get("prices", [])
-                if prices and len(prices) > 0:
-                    price = prices[0].get("price", "0")
-                else:
-                    price = "0"
+                # For jettons, use rates endpoint with token address
+                data = await self._get("rates", params={"currencies": "usd", "tokens": token_address})
+                rates = data.get("rates", {})
+                # The response uses the token address as key
+                # Try to find the price in the response
+                price = "0"
+                for token_key, token_data in rates.items():
+                    if token_key in token_address or token_address in token_key:
+                        prices = token_data.get("prices", {})
+                        price = prices.get("USD", "0")
+                        break
 
             result = Decimal(str(price))
             logger.info(f"Price for {token_address}: ${result}")

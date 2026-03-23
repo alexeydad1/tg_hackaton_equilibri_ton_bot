@@ -53,14 +53,12 @@ async def handler(message: Message, user: dict) -> None:
             })
             logger.info(f"Added TON to portfolio: {ton_balance} TON @ ${ton_price}")
 
-        # Fetch prices for jettons that don't have prices yet
-        for token in portfolio_data:
-            if token["price_usd"] == 0 and token["symbol"] != "TON":
-                token_address = token.get("token_address", "")
-                if token_address and token_address != "TON":
-                    price = await tonapi.get_token_price(token_address)
-                    token["price_usd"] = price
-                    logger.info(f"Fetched price for {token['symbol']}: ${price}")
+        # Log total value before calculation
+        total_value = sum(
+            t["balance"] * t["price_usd"]
+            for t in portfolio_data
+        )
+        logger.info(f"Total portfolio value: ${total_value}")
 
         if not portfolio_data:
             logger.warning(f"Empty portfolio for user {user['id']} (no jettons, no TON balance)")
