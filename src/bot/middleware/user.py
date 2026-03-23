@@ -31,8 +31,9 @@ async def get_or_create_user(telegram_id: int) -> dict:
             )
             session.add(user)
             await session.commit()
-            await session.refresh(user)
-            logger.info(f"Created new user: {telegram_id}")
+            # Get user ID from the committed object without refresh
+            # The user object now has the ID from RETURNING
+            logger.info(f"Created new user: {telegram_id} with id={user.id}")
 
         # Create dict before closing session
         user_data = {
