@@ -11,6 +11,28 @@ from src.services.usage_tracker import RequestTimer, UsageTracker
 logger = getLogger(__name__)
 
 
+# OpenAI pricing per 1M tokens (as of 2025)
+# Prices in USD
+MODEL_PRICING = {
+    "gpt-4o": {
+        "prompt": 2.50,
+        "completion": 10.00,
+    },
+    "gpt-4o-mini": {
+        "prompt": 0.15,
+        "completion": 0.60,
+    },
+    "gpt-4-turbo": {
+        "prompt": 10.00,
+        "completion": 30.00,
+    },
+    "gpt-3.5-turbo": {
+        "prompt": 0.50,
+        "completion": 1.50,
+    },
+}
+
+
 class LLMService:
     """OpenAI GPT integration for chat and explanations"""
 
@@ -21,6 +43,15 @@ class LLMService:
         )
         self.model = "gpt-4o"  # For reasoning
         self.chat_model = "gpt-4o-mini"  # For faster chat
+
+    def _calculate_cost(self, model: str, prompt_tokens: int, completion_tokens: int) -> float:
+        """Calculate LLM request cost in USD"""
+        pricing = MODEL_PRICING.get(model, MODEL_PRICING["gpt-4o-mini"])
+
+        prompt_cost = (prompt_tokens / 1_000_000) * pricing["prompt"]
+        completion_cost = (completion_tokens / 1_000_000) * pricing["completion"]
+
+        return float(prompt_cost + completion_cost)
 
     async def generate_portfolio_explanation(
         self,
@@ -82,6 +113,11 @@ Risk Assessment:
             # Log usage
             logger.info(f"LLM response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
+                cost = self._calculate_cost(
+                    self.chat_model,
+                    response.usage.prompt_tokens,
+                    response.usage.completion_tokens
+                )
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
                     request_type="portfolio_explanation",
@@ -92,7 +128,7 @@ Risk Assessment:
                         "total_tokens": response.usage.total_tokens,
                     },
                     response_time_ms=timer.elapsed_ms,
-                    cost_usd=0,  # TODO: Add cost calculation
+                    cost_usd=cost,
                 )
 
             return response.choices[0].message.content or "Unable to generate explanation."
@@ -161,6 +197,11 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
             # Log usage
             logger.info(f"LLM response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
+                cost = self._calculate_cost(
+                    self.model,
+                    response.usage.prompt_tokens,
+                    response.usage.completion_tokens
+                )
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
                     request_type="rebalance_recommendation",
@@ -171,7 +212,7 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
                         "total_tokens": response.usage.total_tokens,
                     },
                     response_time_ms=timer.elapsed_ms,
-                    cost_usd=0,  # TODO: Add cost calculation
+                    cost_usd=cost,
                 )
 
             return response.choices[0].message.content or reasoning
@@ -235,6 +276,11 @@ Context:
             # Log usage
             logger.info(f"LLM chat response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
+                cost = self._calculate_cost(
+                    self.chat_model,
+                    response.usage.prompt_tokens,
+                    response.usage.completion_tokens
+                )
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
                     request_type="chat",
@@ -245,7 +291,7 @@ Context:
                         "total_tokens": response.usage.total_tokens,
                     },
                     response_time_ms=timer.elapsed_ms,
-                    cost_usd=0,  # TODO: Add cost calculation
+                    cost_usd=cost,
                 )
 
             return response.choices[0].message.content or "I couldn't understand that. Try asking about your portfolio, risks, or rebalancing."

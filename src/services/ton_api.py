@@ -80,37 +80,41 @@ class TonAPIClient:
 
         url = f"{self.base_url}/{endpoint}"
 
-        with RequestTimer() as timer:
-            async with self.session.get(url, headers=self._headers(), params=params) as response:
-                status_code = response.status
-                success = 200 <= status_code < 300
+        # Track time manually
+        import time as time_module
+        start_time = time_module.time()
 
-                if success:
-                    data = await response.json()
-                    # Log usage
-                    await UsageTracker.track_tonapi_request(
-                        user_id=user_id,
-                        endpoint=endpoint,
-                        method="GET",
-                        status_code=status_code,
-                        response_time_ms=timer.elapsed_ms,
-                        success=success,
-                    )
-                    logger.info(f"TonAPI: GET {endpoint} - {status_code} in {timer.elapsed_ms}ms")
-                    return data
-                else:
-                    # Log error
-                    await UsageTracker.track_tonapi_request(
-                        user_id=user_id,
-                        endpoint=endpoint,
-                        method="GET",
-                        status_code=status_code,
-                        response_time_ms=timer.elapsed_ms,
-                        success=False,
-                        error_message=f"HTTP {status_code}",
-                    )
-                    logger.error(f"TonAPI error: GET {endpoint} - {status_code}")
-                    response.raise_for_status()
+        async with self.session.get(url, headers=self._headers(), params=params) as response:
+            elapsed_ms = int((time_module.time() - start_time) * 1000)
+            status_code = response.status
+            success = 200 <= status_code < 300
+
+            if success:
+                data = await response.json()
+                # Log usage
+                await UsageTracker.track_tonapi_request(
+                    user_id=user_id,
+                    endpoint=endpoint,
+                    method="GET",
+                    status_code=status_code,
+                    response_time_ms=elapsed_ms,
+                    success=success,
+                )
+                logger.info(f"TonAPI: GET {endpoint} - {status_code} in {elapsed_ms}ms")
+                return data
+            else:
+                # Log error
+                await UsageTracker.track_tonapi_request(
+                    user_id=user_id,
+                    endpoint=endpoint,
+                    method="GET",
+                    status_code=status_code,
+                    response_time_ms=elapsed_ms,
+                    success=False,
+                    error_message=f"HTTP {status_code}",
+                )
+                logger.error(f"TonAPI error: GET {endpoint} - {status_code}")
+                response.raise_for_status()
 
     async def get_balance(self, address: str) -> Decimal:
         """Get TON balance for address"""
