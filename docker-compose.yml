@@ -4,9 +4,12 @@ services:
   app:
     build: .
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       - BOT_TOKEN=${BOT_TOKEN}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
       - TONAPI_KEY=${TONAPI_KEY}
       - POSTGRES_HOST=postgres
       - POSTGRES_PORT=5432
@@ -30,6 +33,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-ton_rebalancer}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
@@ -41,6 +46,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    ports:
+      - "5432:5432"
     networks:
       - app-network
 

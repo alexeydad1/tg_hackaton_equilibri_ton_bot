@@ -30,9 +30,12 @@ async def handler(message: Message, user: dict) -> None:
         llm = get_llm_service()
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user["wallet_address"])
+        logger.info(f"Fetching portfolio for user {user['id']}, wallet: {user['wallet_address'][:10]}...")
+        portfolio_data = await tonapi.get_portfolio(user["wallet_address"], user_id=user["id"])
+        logger.info(f"Portfolio data received: {len(portfolio_data)} tokens")
 
         if not portfolio_data:
+            logger.warning(f"Empty portfolio for user {user['id']}")
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
             return
 

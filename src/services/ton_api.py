@@ -8,6 +8,7 @@ import aiohttp
 from cachetools import TTLCache
 
 from src.config import settings
+from src.services.usage_tracker import UsageTracker, RequestTimer
 
 logger = getLogger(__name__)
 
@@ -69,7 +70,7 @@ class TonAPIClient:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers
 
-    async def _get(self, endpoint: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def _get(self, endpoint: str, params: dict[str, Any] | None = None, user_id: int | None = None) -> dict[str, Any]:
         """Make GET request to TonAPI with rate limiting"""
         if not self.session:
             raise RuntimeError("TonAPIClient not initialized. Use async context manager.")
@@ -78,9 +79,38 @@ class TonAPIClient:
         await self.rate_limiter.acquire()
 
         url = f"{self.base_url}/{endpoint}"
-        async with self.session.get(url, headers=self._headers(), params=params) as response:
-            response.raise_for_status()
-            return await response.json()
+
+        with RequestTimer() as timer:
+            async with self.session.get(url, headers=self._headers(), params=params) as response:
+                status_code = response.status
+                success = 200 <= status_code < 300
+
+                if success:
+                    data = await response.json()
+                    # Log usage
+                    await UsageTracker.track_tonapi_request(
+                        user_id=user_id,
+                        endpoint=endpoint,
+                        method="GET",
+                        status_code=status_code,
+                        response_time_ms=timer.elapsed_ms,
+                        success=success,
+                    )
+                    logger.info(f"TonAPI: GET {endpoint} - {status_code} in {timer.elapsed_ms}ms")
+                    return data
+                else:
+                    # Log error
+                    await UsageTracker.track_tonapi_request(
+                        user_id=user_id,
+                        endpoint=endpoint,
+                        method="GET",
+                        status_code=status_code,
+                        response_time_ms=timer.elapsed_ms,
+                        success=False,
+                        error_message=f"HTTP {status_code}",
+                    )
+                    logger.error(f"TonAPI error: GET {endpoint} - {status_code}")
+                    response.raise_for_status()
 
     async def get_balance(self, address: str) -> Decimal:
         """Get TON balance for address"""
@@ -104,11 +134,14 @@ class TonAPIClient:
             logger.error(f"Error fetching jetton balance: {e}", exc_info=True)
             return Decimal(0)
 
-    async def get_portfolio(self, address: str) -> list[dict[str, Any]]:
+    async def get_portfolio(self, address: str, user_id: int | None = None) -> list[dict[str, Any]]:
         """Get all jettons for address"""
         try:
-            data = await self._get(f"accounts/{address}/jettons")
+            logger.info(f"Fetching portfolio for address: {address[:10]}...{address[-6:]}")
+            data = await self._get(f"accounts/{address}/jettons", user_id=user_id)
             jettons = data.get("jettons", [])
+            logger.info(f"TonAPI returned {len(jettons)} jettons for {address[:10]}...")
+
             result = []
 
             for jetton in jettons:
@@ -116,14 +149,34 @@ class TonAPIClient:
                 if balance == 0:
                     continue
 
-                result.append({
-                    "token_address": jetton.get("address", ""),
-                    "symbol": jetton.get("jetton", {}).get("symbol", "UNKNOWN"),
-                    "decimals": jetton.get("jetton", {}).get("decimals", 9),
-                    "balance": balance,
-                    "price_usd": Decimal(jetton.get("price", {}).get("prices", [])[0] if jetton.get("price") else 0),
-                })
+                # Get price with proper error handling
+                price_usd = Decimal(0)
+                try:
+                    price_data = jetton.get("price", {})
+                    if price_data and isinstance(price_data, dict):
+                        prices = price_data.get("prices", [])
+                        if prices and len(prices) > 0:
+                            price_value = prices[0]
+                            if isinstance(price_value, (str, int, float)):
+                                price_usd = Decimal(str(price_value))
+                except Exception as e:
+                    logger.debug(f"Error extracting price for jetton: {e}")
 
+                jetton_info = jetton.get("jetton", {})
+                symbol = jetton_info.get("symbol", "UNKNOWN")
+
+                token_data = {
+                    "token_address": jetton.get("address", ""),
+                    "symbol": symbol,
+                    "decimals": jetton_info.get("decimals", 9),
+                    "balance": balance,
+                    "price_usd": price_usd,
+                }
+
+                logger.info(f"Token {symbol}: balance={balance}, price=${price_usd}")
+                result.append(token_data)
+
+            logger.info(f"Returning {len(result)} non-zero jettons")
             return result
         except Exception as e:
             logger.error(f"Error fetching portfolio: {e}", exc_info=True)
