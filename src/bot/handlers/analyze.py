@@ -78,6 +78,13 @@ async def handler(message: Message, user: dict) -> None:
                 f"(${data.get('value_usd', 0):.2f} = {data.get('percentage', 0)}%)"
             )
 
+        # Format risk profile for display
+        risk_profile_display = user["risk_profile"]
+        if hasattr(risk_profile_display, "value"):
+            risk_profile_display = risk_profile_display.value
+        elif isinstance(risk_profile_display, str) and risk_profile_display.startswith("RiskProfile."):
+            risk_profile_display = risk_profile_display.split(".", 1)[1]
+
         response = f"""
 📊 <b>Анализ портфеля</b>
 
@@ -88,7 +95,7 @@ async def handler(message: Message, user: dict) -> None:
 
 ⚠️ <b>Риск:</b> {risk_assessment.get('level', 'UNKNOWN')}
 📈 <b>Оценка риска:</b> {risk_assessment.get('score', 0)}/100
-{'✅' if risk_assessment.get('matches_profile') else '⚠️'} <b>Профиль:</b> {user["risk_profile"]}
+{'✅' if risk_assessment.get('matches_profile') else '⚠️'} <b>Профиль:</b> {risk_profile_display.upper()}
 
 💬 <b>Анализ AI:</b>
 {explanation}

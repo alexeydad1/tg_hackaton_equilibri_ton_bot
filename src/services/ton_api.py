@@ -142,32 +142,36 @@ class TonAPIClient:
 
             # Log full response for debugging
             logger.info(f"TonAPI raw response keys: {list(data.keys())}")
-            logger.info(f"TonAPI full response: {data}")
 
-            jettons = data.get("jettons", [])
-            logger.info(f"TonAPI returned {len(jettons)} jettons for {address[:10]}...")
+            # TonAPI v2 returns 'balances' not 'jettons'
+            jettons = data.get("balances", [])
+            logger.info(f"TonAPI returned {len(jettons)} balances for {address[:10]}...")
 
             result = []
 
             for jetton in jettons:
-                balance = Decimal(jetton.get("balance", "0")) / Decimal(1e9)
+                # Get balance (different for jettons with decimals)
+                balance_str = jetton.get("balance", "0")
+                jetton_info = jetton.get("jetton", {})
+                decimals = jetton_info.get("decimals", 9)
+
+                balance = Decimal(balance_str) / Decimal(10 ** decimals)
                 if balance == 0:
                     continue
 
-                # Get price with proper error handling
+                # Get price from TonAPI v2 format
                 price_usd = Decimal(0)
                 try:
                     price_data = jetton.get("price", {})
                     if price_data and isinstance(price_data, dict):
-                        prices = price_data.get("prices", [])
-                        if prices and len(prices) > 0:
-                            price_value = prices[0]
-                            if isinstance(price_value, (str, int, float)):
-                                price_usd = Decimal(str(price_value))
+                        # Try different price fields
+                        if "price_usd" in price_data:
+                            price_usd = Decimal(str(price_data["price_usd"]))
+                        elif "prices" in price_data and len(price_data["prices"]) > 0:
+                            price_usd = Decimal(str(price_data["prices"][0]))
                 except Exception as e:
                     logger.debug(f"Error extracting price for jetton: {e}")
 
-                jetton_info = jetton.get("jetton", {})
                 symbol = jetton_info.get("symbol", "UNKNOWN")
 
                 token_data = {
@@ -194,9 +198,21 @@ class TonAPIClient:
             return Decimal(self.price_cache[token_address].get("price", "0"))
 
         try:
-            data = await self._get(f"rates/{token_address}")
-            price = data.get("rates", [{}])[0].get("price", "0")
-            result = Decimal(price)
+            # For native TON, use different endpoint
+            if token_address == "TON":
+                data = await self._get("ton/price")
+                price = data.get("prices", {}).get("USD", "0")
+                logger.info(f"TON price from API: ${price}")
+            else:
+                data = await self._get(f"rates/{token_address}")
+                rates = data.get("rates", [])
+                if rates and len(rates) > 0:
+                    price = rates[0].get("price", "0")
+                else:
+                    price = "0"
+
+            result = Decimal(str(price))
+            logger.info(f"Price for {token_address}: ${result}")
 
             # Cache result
             self.price_cache[token_address] = {"price": str(result)}

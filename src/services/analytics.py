@@ -141,11 +141,17 @@ class PortfolioAnalytics:
 
         Args:
             portfolio_allocation: Current allocation from calculate_portfolio_allocation
-            user_risk_profile: User's risk profile (conservative/balanced/aggressive)
+            user_risk_profile: User's risk profile (conservative/balanced/aggressive or RiskProfile enum)
 
         Returns:
             Risk assessment
         """
+        # Convert enum to string if needed
+        if hasattr(user_risk_profile, "value"):
+            user_risk_profile = user_risk_profile.value
+        elif isinstance(user_risk_profile, str) and user_risk_profile.startswith("RiskProfile."):
+            user_risk_profile = user_risk_profile.split(".", 1)[1]
+
         allocation = portfolio_allocation.get("tokens", {})
 
         # Calculate risk score based on token types
