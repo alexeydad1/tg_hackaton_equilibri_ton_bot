@@ -112,15 +112,8 @@ async def exit_handler(message: Message) -> None:
 async def exit_chat_callback(callback: CallbackQuery) -> None:
     """Exit chat from button"""
     await callback.answer("👋 Выход из чата")
-    await callback.message.edit_text(
-        "👋 Режим чата отключён.\n\n"
-        "Используйте команды для взаимодействия с ботом:\n"
-        "/analyze — анализ портфеля\n"
-        "/rebalance — ребалансировка\n"
-        "/status — статус портфеля\n"
-        "/risk — оценка рисков",
-        parse_mode="HTML"
-    )
+    # Send /exit command as text to trigger handler
+    await callback.message.answer("/exit")
 
 
 # Register callback handler
