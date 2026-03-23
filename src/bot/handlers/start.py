@@ -177,6 +177,11 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
 
     await callback.answer()
 
+    # For connect - just send the command as text (will be processed normally)
+    if command == "connect":
+        await callback.message.answer("/connect")
+        return
+
     # Get user from database first
     from src.models import async_session_maker, User
     from sqlalchemy import select
@@ -192,17 +197,15 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
     user_data = await get_or_create_user(callback.from_user.id)
 
     # Import handlers
-    if command == "connect":
-        # Show connect instructions
-        await connect.handler(callback.message, user_data)
-    elif command == "analyze":
+    if command == "analyze":
         await analyze.handler(callback.message, user_data)
     elif command == "risk":
         await risk.handler(callback.message, user_data)
     elif command == "status":
         await status.handler(callback.message, user_data)
     elif command == "rebalance":
-        await rebalance.handler(callback.message, user_data)
+        # Send command as text (will be processed with FSM state)
+        await callback.message.answer("/rebalance")
     else:
         await callback.message.answer("❌ Команда не найдена")
 
