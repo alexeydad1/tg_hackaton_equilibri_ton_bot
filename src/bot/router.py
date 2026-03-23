@@ -27,6 +27,10 @@ router.message.register(stats.handler, Command("stats"))
 
 # Register callback query handlers
 router.callback_query.register(start.risk_profile_callback, F.data.startswith("risk_"))
+router.callback_query.register(start.menu_command_callback, F.data.startswith("cmd_"))
+router.callback_query.register(start.start_begin_callback, F.data == "cmd_start_begin")
+router.callback_query.register(connect.cancel_connect_callback, F.data == "cmd_cancel_connect")
+router.callback_query.register(chat.exit_chat_callback, F.data == "cmd_exit_chat")
 
 # Register FSM state handlers (before general text handler)
 router.message.register(connect.wallet_address_handler, StateFilter(connect.ConnectFlow.waiting_for_wallet))
