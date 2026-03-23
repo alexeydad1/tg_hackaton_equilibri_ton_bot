@@ -165,7 +165,9 @@ class TonAPIClient:
                     price_data = jetton.get("price", {})
                     if price_data and isinstance(price_data, dict):
                         # Try different price fields
-                        if "price_usd" in price_data:
+                        if "usd_price" in price_data:
+                            price_usd = Decimal(str(price_data["usd_price"]))
+                        elif "price_usd" in price_data:
                             price_usd = Decimal(str(price_data["price_usd"]))
                         elif "prices" in price_data and len(price_data["prices"]) > 0:
                             price_usd = Decimal(str(price_data["prices"][0]))
@@ -174,12 +176,17 @@ class TonAPIClient:
 
                 symbol = jetton_info.get("symbol", "UNKNOWN")
 
+                # Get token image URL
+                image_data = jetton_info.get("image", "")
+                image_url = image_data if isinstance(image_data, str) else ""
+
                 token_data = {
-                    "token_address": jetton.get("address", ""),
+                    "token_address": jetton_info.get("address", ""),
                     "symbol": symbol,
-                    "decimals": jetton_info.get("decimals", 9),
+                    "decimals": decimals,
                     "balance": balance,
                     "price_usd": price_usd,
+                    "image": image_url,
                 }
 
                 logger.info(f"Token {symbol}: balance={balance}, price=${price_usd}")
@@ -198,16 +205,24 @@ class TonAPIClient:
             return Decimal(self.price_cache[token_address].get("price", "0"))
 
         try:
-            # For native TON, use different endpoint
+            # For native TON, use global rates endpoint
             if token_address == "TON":
-                data = await self._get("ton/price")
-                price = data.get("prices", {}).get("USD", "0")
+                data = await self._get("rates")
+                prices = data.get("rates", [])
+                # Find TON price
+                for rate in prices:
+                    if rate.get("token") == "TON":
+                        price = rate.get("prices", [{}])[0].get("price", "0")
+                        break
+                else:
+                    price = "0"
                 logger.info(f"TON price from API: ${price}")
             else:
-                data = await self._get(f"rates/{token_address}")
-                rates = data.get("rates", [])
-                if rates and len(rates) > 0:
-                    price = rates[0].get("price", "0")
+                # For jettons, use token price endpoint
+                data = await self._get(f"tokens/{token_address}/price")
+                prices = data.get("prices", [])
+                if prices and len(prices) > 0:
+                    price = prices[0].get("price", "0")
                 else:
                     price = "0"
 
@@ -219,7 +234,7 @@ class TonAPIClient:
 
             return result
         except Exception as e:
-            logger.error(f"Error fetching price for {token_address}: {e}", exc_info=True)
+            logger.error(f"Error fetching price for {token_address}: {e}")
             return Decimal(0)
 
     async def get_jetton_info(self, address: str) -> dict[str, Any]:

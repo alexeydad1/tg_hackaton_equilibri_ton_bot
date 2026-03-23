@@ -49,8 +49,18 @@ async def handler(message: Message, user: dict) -> None:
                 "decimals": 9,
                 "balance": ton_balance,
                 "price_usd": ton_price,
+                "image": "",  # TON has no jetton image
             })
             logger.info(f"Added TON to portfolio: {ton_balance} TON @ ${ton_price}")
+
+        # Fetch prices for jettons that don't have prices yet
+        for token in portfolio_data:
+            if token["price_usd"] == 0 and token["symbol"] != "TON":
+                token_address = token.get("token_address", "")
+                if token_address and token_address != "TON":
+                    price = await tonapi.get_token_price(token_address)
+                    token["price_usd"] = price
+                    logger.info(f"Fetched price for {token['symbol']}: ${price}")
 
         if not portfolio_data:
             logger.warning(f"Empty portfolio for user {user['id']} (no jettons, no TON balance)")
@@ -74,7 +84,7 @@ async def handler(message: Message, user: dict) -> None:
         tokens_list = []
         for symbol, data in allocation.get("tokens", {}).items():
             tokens_list.append(
-                f"  <b>{symbol}</b>: {data.get('balance', 0):.4f} "
+                f"  🪙 <b>{symbol}</b>: {data.get('balance', 0):.4f} "
                 f"(${data.get('value_usd', 0):.2f} = {data.get('percentage', 0)}%)"
             )
 
