@@ -175,47 +175,36 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
     """Handle menu command buttons"""
     command = callback.data.replace("cmd_", "")
 
-    command_handlers = {
-        "connect": connect.handler,
-        "analyze": analyze.handler,
-        "risk": risk.handler,
-        "status": status.handler,
-        "rebalance": rebalance.handler,
-    }
+    await callback.answer()
 
-    handler = command_handlers.get(command)
-    if handler:
-        await callback.answer()
-        # Get user from database
-        from src.models import async_session_maker, User
-        from sqlalchemy import select
+    # Get user from database first
+    from src.models import async_session_maker, User
+    from sqlalchemy import select
+    from src.bot.middleware.user import get_or_create_user
 
-        async with async_session_maker() as session:
-            result = await session.execute(
-                select(User).where(User.telegram_id == callback.from_user.id)
-            )
-            user_obj = result.scalar_one_or_none()
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(User).where(User.telegram_id == callback.from_user.id)
+        )
+        user_obj = result.scalar_one_or_none()
 
-            if not user_obj:
-                await callback.message.answer("❌ Пользователь не найден. Нажмите /start")
-                return
+    # Get user data (create if doesn't exist)
+    user_data = await get_or_create_user(callback.from_user.id)
 
-            user_data = {
-                "id": user_obj.id,
-                "telegram_id": user_obj.telegram_id,
-                "wallet_address": user_obj.wallet_address,
-                "risk_profile": user_obj.risk_profile,
-                "target_allocation": user_obj.target_allocation,
-            }
-
-        # Create a fake message object from the callback
-        from aiogram.types import Message
-        fake_message = Message(message_id=callback.message.message_id)
-        fake_message.from_user = callback.from_user
-        fake_message.chat = callback.message.chat
-        await handler(fake_message, user_data)
+    # Import handlers
+    if command == "connect":
+        # Show connect instructions
+        await connect.handler(callback.message, user_data)
+    elif command == "analyze":
+        await analyze.handler(callback.message, user_data)
+    elif command == "risk":
+        await risk.handler(callback.message, user_data)
+    elif command == "status":
+        await status.handler(callback.message, user_data)
+    elif command == "rebalance":
+        await rebalance.handler(callback.message, user_data)
     else:
-        await callback.answer("❌ Команда не найдена")
+        await callback.message.answer("❌ Команда не найдена")
 
 
 router.callback_query.register(menu_command_callback, F.data.startswith("cmd_"))
