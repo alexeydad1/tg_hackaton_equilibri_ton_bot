@@ -40,11 +40,25 @@ async def handler(message: Message, user: dict, state: FSMContext) -> None:
         llm = get_llm_service()
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
+        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"), user_id=user["id"])
 
         if not portfolio_data:
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
             return
+
+        # Add TON balance
+        ton_balance = await tonapi.get_balance(user.get("wallet_address"))
+        if ton_balance > 0:
+            ton_price = await tonapi.get_token_price("TON")
+            portfolio_data.append({
+                "token_address": "TON",
+                "symbol": "TON",
+                "decimals": 9,
+                "balance": ton_balance,
+                "price_usd": ton_price,
+                "image": "",
+            })
+            logger.info(f"Added TON to rebalance: {ton_balance} TON @ ${ton_price}")
 
         # Calculate allocation
         allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
