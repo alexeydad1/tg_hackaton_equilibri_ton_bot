@@ -26,8 +26,8 @@ class RebalanceService:
         Returns:
             Decision with reasoning
         """
-        # Convert target to percentages
-        target_pct = {k: v * 100 for k, v in user_target.items()}
+        # Convert target to percentages (as Decimal)
+        target_pct = {k: v * Decimal(100) for k, v in user_target.items()}
 
         # Calculate drift
         drift_analysis = await self.analytics.calculate_drift(
