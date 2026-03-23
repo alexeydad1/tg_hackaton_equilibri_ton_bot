@@ -113,11 +113,15 @@ Risk Assessment:
             # Log usage
             logger.info(f"LLM response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
-                cost = self._calculate_cost(
-                    self.chat_model,
-                    response.usage.prompt_tokens,
-                    response.usage.completion_tokens
-                )
+                # Use API cost if available, otherwise calculate
+                cost = getattr(response.usage, "cost_request", None)
+                if cost is None:
+                    cost = self._calculate_cost(
+                        self.chat_model,
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens
+                    )
+
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
                     request_type="portfolio_explanation",
@@ -128,7 +132,7 @@ Risk Assessment:
                         "total_tokens": response.usage.total_tokens,
                     },
                     response_time_ms=timer.elapsed_ms,
-                    cost_usd=cost,
+                    cost_usd=float(cost) if cost else 0,
                 )
 
             return response.choices[0].message.content or "Unable to generate explanation."
@@ -197,11 +201,15 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
             # Log usage
             logger.info(f"LLM response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
-                cost = self._calculate_cost(
-                    self.model,
-                    response.usage.prompt_tokens,
-                    response.usage.completion_tokens
-                )
+                # Use API cost if available, otherwise calculate
+                cost = getattr(response.usage, "cost_request", None)
+                if cost is None:
+                    cost = self._calculate_cost(
+                        self.model,
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens
+                    )
+
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
                     request_type="rebalance_recommendation",
@@ -212,7 +220,7 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
                         "total_tokens": response.usage.total_tokens,
                     },
                     response_time_ms=timer.elapsed_ms,
-                    cost_usd=cost,
+                    cost_usd=float(cost) if cost else 0,
                 )
 
             return response.choices[0].message.content or reasoning
@@ -276,11 +284,15 @@ Context:
             # Log usage
             logger.info(f"LLM chat response: user_id={user_id}, has_usage={response.usage is not None}, timer={timer.elapsed_ms}ms")
             if user_id and response.usage:
-                cost = self._calculate_cost(
-                    self.chat_model,
-                    response.usage.prompt_tokens,
-                    response.usage.completion_tokens
-                )
+                # Use API cost if available, otherwise calculate
+                cost = getattr(response.usage, "cost_request", None)
+                if cost is None:
+                    cost = self._calculate_cost(
+                        self.chat_model,
+                        response.usage.prompt_tokens,
+                        response.usage.completion_tokens
+                    )
+
                 await UsageTracker.track_llm_request(
                     user_id=user_id,
                     request_type="chat",
@@ -291,7 +303,7 @@ Context:
                         "total_tokens": response.usage.total_tokens,
                     },
                     response_time_ms=timer.elapsed_ms,
-                    cost_usd=cost,
+                    cost_usd=float(cost) if cost else 0,
                 )
 
             return response.choices[0].message.content or "I couldn't understand that. Try asking about your portfolio, risks, or rebalancing."
