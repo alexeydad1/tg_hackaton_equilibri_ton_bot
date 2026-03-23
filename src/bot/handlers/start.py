@@ -175,12 +175,17 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
     """Handle menu command buttons"""
     command = callback.data.replace("cmd_", "")
 
-    await callback.answer()
+    logger.info(f"Menu command callback: {command} from user {callback.from_user.id}")
 
-    # For connect - just send the command as text (will be processed normally)
+    # For connect and rebalance - just send the command as text (will be processed normally)
     if command == "connect":
         await callback.message.answer("/connect")
         return
+    elif command == "rebalance":
+        await callback.message.answer("/rebalance")
+        return
+
+    await callback.answer()
 
     # Get user from database first
     from src.models import async_session_maker, User
@@ -203,9 +208,6 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
         await risk.handler(callback.message, user_data)
     elif command == "status":
         await status.handler(callback.message, user_data)
-    elif command == "rebalance":
-        # Send command as text (will be processed with FSM state)
-        await callback.message.answer("/rebalance")
     else:
         await callback.message.answer("❌ Команда не найдена")
 
