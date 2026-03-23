@@ -32,10 +32,28 @@ async def handler(message: Message, user: dict) -> None:
         # Fetch portfolio
         logger.info(f"Fetching portfolio for user {user['id']}, wallet: {user['wallet_address'][:10]}...")
         portfolio_data = await tonapi.get_portfolio(user["wallet_address"], user_id=user["id"])
-        logger.info(f"Portfolio data received: {len(portfolio_data)} tokens")
+        logger.info(f"Portfolio data received: {len(portfolio_data)} jettons")
+
+        # Also fetch native TON balance
+        ton_balance = await tonapi.get_balance(user["wallet_address"])
+        logger.info(f"Native TON balance: {ton_balance}")
+
+        # Add TON to portfolio if balance > 0
+        if ton_balance > 0:
+            ton_price = await tonapi.get_token_price("TON")  # Get TON price
+            logger.info(f"TON price: ${ton_price}")
+
+            portfolio_data.append({
+                "token_address": "TON",
+                "symbol": "TON",
+                "decimals": 9,
+                "balance": ton_balance,
+                "price_usd": ton_price,
+            })
+            logger.info(f"Added TON to portfolio: {ton_balance} TON @ ${ton_price}")
 
         if not portfolio_data:
-            logger.warning(f"Empty portfolio for user {user['id']}")
+            logger.warning(f"Empty portfolio for user {user['id']} (no jettons, no TON balance)")
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
             return
 

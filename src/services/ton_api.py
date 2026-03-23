@@ -139,6 +139,11 @@ class TonAPIClient:
         try:
             logger.info(f"Fetching portfolio for address: {address[:10]}...{address[-6:]}")
             data = await self._get(f"accounts/{address}/jettons", user_id=user_id)
+
+            # Log full response for debugging
+            logger.info(f"TonAPI raw response keys: {list(data.keys())}")
+            logger.info(f"TonAPI full response: {data}")
+
             jettons = data.get("jettons", [])
             logger.info(f"TonAPI returned {len(jettons)} jettons for {address[:10]}...")
 
