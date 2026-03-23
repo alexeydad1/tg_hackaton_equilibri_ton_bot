@@ -23,7 +23,7 @@ async def handler(message: Message, user: dict) -> None:
         "• \"Почему продать TON?\"\n"
         "• \"Какие риски у портфеля?\"\n"
         "• \"Когда ребалансировать?\"\n\n"
-        "Для выхода используйте /exit",
+        "Для выхода используйте /exit или кнопку ниже 👇",
         parse_mode="HTML"
     )
 
@@ -84,7 +84,11 @@ async def message_handler(message: Message, user: dict) -> None:
             for chunk in chunks:
                 await message.answer(chunk)
         else:
-            await message.answer(response)
+            from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🚪 Выйти из чата", callback_data="cmd_exit_chat")]
+            ])
+            await message.answer(response, reply_markup=keyboard)
 
     except Exception as e:
         logger.error(f"Chat error for user {user["telegram_id"]}: {e}", exc_info=True)
@@ -103,3 +107,21 @@ async def exit_handler(message: Message) -> None:
         "/status — статус портфеля\n"
         "/risk — оценка рисков"
     )
+
+
+async def exit_chat_callback(callback: CallbackQuery) -> None:
+    """Exit chat from button"""
+    await callback.answer("👋 Выход из чата")
+    await callback.message.edit_text(
+        "👋 Режим чата отключён.\n\n"
+        "Используйте команды для взаимодействия с ботом:\n"
+        "/analyze — анализ портфеля\n"
+        "/rebalance — ребалансировка\n"
+        "/status — статус портфеля\n"
+        "/risk — оценка рисков",
+        parse_mode="HTML"
+    )
+
+
+# Register callback handler
+router.callback_query.register(exit_chat_callback, F.data == "cmd_exit_chat")

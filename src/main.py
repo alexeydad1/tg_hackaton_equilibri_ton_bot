@@ -7,6 +7,7 @@ from logging import getLogger
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.types import BotCommand
 
 from src.config import settings
 from src.bot.router import router
@@ -25,6 +26,23 @@ logging.basicConfig(
 logger = getLogger(__name__)
 
 
+async def set_bot_commands(bot: Bot) -> None:
+    """Set bot commands menu"""
+    commands = [
+        BotCommand(command="start", description="🚀 Начать работу / Настроить профиль"),
+        BotCommand(command="connect", description="🔗 Подключить кошелек"),
+        BotCommand(command="analyze", description="📊 Анализ портфеля"),
+        BotCommand(command="status", description="📈 Статус портфеля"),
+        BotCommand(command="risk", description="⚠️ Оценка рисков"),
+        BotCommand(command="rebalance", description="⚖️ Ребалансировка"),
+        BotCommand(command="chat", description="💬 AI помощник"),
+        BotCommand(command="stats", description="📉 Статистика"),
+        BotCommand(command="help", description="❓ Помощь"),
+    ]
+    await bot.set_my_commands(commands)
+    logger.info("Bot commands menu set")
+
+
 async def main() -> None:
     """Main application entry point"""
     logger.info("Starting DeFi Rebalancer Bot")
@@ -41,6 +59,7 @@ async def main() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML)
     )
+    await set_bot_commands(bot)
     dp = Dispatcher()
 
     # Register middleware (order matters - last registered runs first)

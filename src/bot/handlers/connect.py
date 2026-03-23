@@ -47,7 +47,13 @@ async def handler(message: Message, user: dict, state: FSMContext) -> None:
 Для справки используйте /help
     """.strip()
 
-    await message.answer(connect_text, parse_mode="HTML")
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Отмена", callback_data="cmd_cancel_connect")]
+    ])
+
+    await message.answer(connect_text, parse_mode="HTML", reply_markup=keyboard)
 
     # Set state to wait for wallet address
     await state.set_state(ConnectFlow.waiting_for_wallet)
@@ -119,3 +125,18 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
         "Используйте /connect чтобы начать заново.",
         parse_mode="HTML"
     )
+
+
+async def cancel_connect_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    """Cancel connect from button"""
+    await state.clear()
+    await callback.answer("❌ Подключение отменено")
+    await callback.message.edit_text(
+        "❌ Подключение отменено.\n\n"
+        "Используйте /connect чтобы начать заново.",
+        parse_mode="HTML"
+    )
+
+
+# Register callback handler
+router.callback_query.register(cancel_connect_callback, F.data == "cmd_cancel_connect")
