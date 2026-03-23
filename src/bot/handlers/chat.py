@@ -56,7 +56,7 @@ async def message_handler(message: Message, user: dict) -> None:
                 tonapi = await get_tonapi()
                 analytics = PortfolioAnalytics(tonapi)
 
-                portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
+                portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"), user_id=user["id"])
                 if portfolio_data:
                     allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
 

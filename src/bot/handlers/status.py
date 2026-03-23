@@ -1,4 +1,5 @@
 """Status command handler - show current portfolio drift"""
+from decimal import Decimal
 from logging import getLogger
 
 from aiogram import Router
@@ -29,11 +30,25 @@ async def handler(message: Message, user: dict) -> None:
         analytics = PortfolioAnalytics(tonapi)
 
         # Fetch portfolio
-        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"))
+        portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"), user_id=user["id"])
 
         if not portfolio_data:
             await message.answer("❌ Портфель пуст или не удалось получить данные.")
             return
+
+        # Add TON balance
+        ton_balance = await tonapi.get_balance(user.get("wallet_address"))
+        if ton_balance > 0:
+            ton_price = await tonapi.get_token_price("TON")
+            portfolio_data.append({
+                "token_address": "TON",
+                "symbol": "TON",
+                "decimals": 9,
+                "balance": ton_balance,
+                "price_usd": ton_price,
+                "image": "",
+            })
+            logger.info(f"Added TON to status: {ton_balance} TON @ ${ton_price}")
 
         # Calculate allocation
         allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
@@ -43,8 +58,8 @@ async def handler(message: Message, user: dict) -> None:
         for symbol, data in allocation.get("tokens", {}).items():
             current_pct[symbol] = data.get("percentage", 0)
 
-        # Calculate drift
-        target_pct = {k: v * 100 for k, v in user["target_allocation"].items()}
+        # Calculate drift (convert to Decimal)
+        target_pct = {k: Decimal(str(v)) * Decimal(100) for k, v in user["target_allocation"].items()}
         drift_analysis = await analytics.calculate_drift(current_pct, target_pct)
 
         # Format response
