@@ -34,14 +34,11 @@ async def handler(message: Message, user: dict) -> None:
 
 async def message_handler(message: Message, user: dict) -> None:
     """Handle text messages when in chat mode"""
-    # For MVP, we'll treat any non-command message as a chat message
-    # In production, check user state for chat mode
-
     text = message.text
     if not text or text.startswith("/"):
         return  # Not a chat message
 
-    await message.answer("� Думаю...")
+    await message.answer("💭 Думаю...")
 
     try:
         # Get services

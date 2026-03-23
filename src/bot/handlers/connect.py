@@ -1,17 +1,24 @@
 """Connect wallet handler"""
 from logging import getLogger
 
-from aiogram import Router
-from aiogram.filters import Command
+from aiogram import Router, F
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 
+from src.models import async_session_maker, User
 from src.utils.validation import validate_ton_address
 
 logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message, user: dict) -> None:
+class ConnectFlow(StatesGroup):
+    waiting_for_wallet = State()
+
+
+async def handler(message: Message, user: dict, state: FSMContext) -> None:
     """Handle /connect command"""
     # If user already has wallet, show current
     if user.get("wallet_address"):
@@ -41,3 +48,74 @@ async def handler(message: Message, user: dict) -> None:
     """.strip()
 
     await message.answer(connect_text, parse_mode="HTML")
+
+    # Set state to wait for wallet address
+    await state.set_state(ConnectFlow.waiting_for_wallet)
+    logger.info(f"User {user['telegram_id']} requested to connect wallet")
+
+
+async def wallet_address_handler(message: Message, user: dict, state: FSMContext) -> None:
+    """Handle wallet address input when in waiting_for_wallet state"""
+    text = message.text.strip()
+
+    # Validate address format
+    is_valid, error_msg = validate_ton_address(text)
+    if not is_valid:
+        await message.answer(
+            f"❌ {error_msg}\n\n"
+            f"Пожалуйста, введите корректный адрес кошелька TON.\n"
+            f"Формат: UQ... или EQ... (48 символов)\n\n"
+            f"Для отмены используйте /cancel",
+            parse_mode="HTML"
+        )
+        return
+
+    # Save wallet address to database
+    try:
+        from sqlalchemy import update
+
+        async with async_session_maker() as session:
+            await session.execute(
+                update(User)
+                .where(User.id == user["id"])
+                .values(wallet_address=text)
+            )
+            await session.commit()
+            logger.info(f"Updated wallet_address for user {user['id']}: {text[:10]}...{text[-6:]}")
+
+        # Update user dict in memory (for this request)
+        user["wallet_address"] = text
+
+    except Exception as e:
+        logger.error(f"Failed to save wallet address for user {user['id']}: {e}", exc_info=True)
+        await message.answer(
+            "❌ Ошибка при сохранении адреса. Попробуйте позже.",
+            parse_mode="HTML"
+        )
+        await state.clear()
+        return
+
+    # Clear FSM state
+    await state.clear()
+
+    # Show success message
+    await message.answer(
+        f"✅ <b>Кошелек подключен!</b>\n\n"
+        f"Адрес: <code>{text[:10]}...{text[-6:]}</code>\n\n"
+        f"Теперь вы можете использовать:\n"
+        f"• /analyze — анализ портфеля\n"
+        f"• /status — текущий статус\n"
+        f"• /risk — оценка рисков\n"
+        f"• /rebalance — ребалансировка",
+        parse_mode="HTML"
+    )
+
+
+async def cancel_handler(message: Message, state: FSMContext) -> None:
+    """Cancel connect flow"""
+    await state.clear()
+    await message.answer(
+        "❌ Подключение отменено.\n\n"
+        "Используйте /connect чтобы начать заново.",
+        parse_mode="HTML"
+    )

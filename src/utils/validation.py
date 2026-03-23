@@ -8,7 +8,7 @@ logger = getLogger(__name__)
 TON_ADDRESS_PATTERN = re.compile(r"^(EQ|UQ)[A-Za-z0-9_-]{46}$")
 
 
-def validate_ton_address(address: str) -> bool:
+def validate_ton_address(address: str) -> tuple[bool, str | None]:
     """
     Validate TON address format
 
@@ -16,15 +16,24 @@ def validate_ton_address(address: str) -> bool:
         address: Address string to validate
 
     Returns:
-        True if valid TON address, False otherwise
+        Tuple of (is_valid, error_message)
+        error_message is None if valid
     """
     if not address or not isinstance(address, str):
-        return False
+        return False, "Адрес не может быть пустым"
+
+    address = address.strip()
 
     if len(address) != 48:
-        return False
+        return False, f"Адрес должен быть 48 символов, получено {len(address)}"
 
-    return bool(TON_ADDRESS_PATTERN.match(address))
+    if not address.startswith(("EQ", "UQ")):
+        return False, "Адрес должен начинаться с EQ или UQ"
+
+    if not TON_ADDRESS_PATTERN.match(address):
+        return False, "Адрес содержит недопустимые символы"
+
+    return True, None
 
 
 def sanitize_user_input(text: str, max_length: int = 1000) -> str:

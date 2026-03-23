@@ -1,6 +1,6 @@
 """Telegram bot router and handlers setup"""
 from aiogram import Router, F
-from aiogram.filters import Command
+from aiogram.filters import Command, StateFilter
 from aiogram.types import Message
 
 from src.bot.handlers import (
@@ -27,6 +27,9 @@ router.message.register(stats.handler, Command("stats"))
 
 # Register callback query handlers
 router.callback_query.register(start.risk_profile_callback, F.data.startswith("risk_"))
+
+# Register FSM state handlers (before general text handler)
+router.message.register(connect.wallet_address_handler, StateFilter(connect.ConnectFlow.waiting_for_wallet))
 
 # Register text message handler for chat (must be last - lowest priority)
 router.message.register(chat.message_handler, F.text)
