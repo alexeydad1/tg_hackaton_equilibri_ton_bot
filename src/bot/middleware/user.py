@@ -94,8 +94,7 @@ class UserMiddleware(BaseMiddleware):
                     "target_allocation": {"TON": 0.5, "USDT": 0.5},
                 }
                 logger.warning(f"Middleware: created dummy user with id=None for telegram_id={telegram_id}")
-        else:
-            # No from_user available - skip middleware for system events
-            # Don't add user to data - handlers that don't need user should handle this
-            logger.debug(f"No from_user in event {type(event).__name__}, skipping middleware")
-            return await handler(event, data)
+
+        # CRITICAL: Always call handler with user in data
+        # Never return early without ensuring user is in data
+        return await handler(event, data)
