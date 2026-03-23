@@ -27,7 +27,7 @@ class RebalanceService:
             Decision with reasoning
         """
         # Convert target to percentages (as Decimal)
-        target_pct = {k: v * Decimal(100) for k, v in user_target.items()}
+        target_pct = {k: Decimal(str(v)) * Decimal(100) for k, v in user_target.items()}
 
         # Calculate drift
         drift_analysis = await self.analytics.calculate_drift(
@@ -68,7 +68,7 @@ class RebalanceService:
         # Calculate target values
         target_values = {}
         for token, target_pct in target_allocation.items():
-            target_values[token] = total_value_usd * target_pct
+            target_values[token] = total_value_usd * Decimal(str(target_pct))
 
         # Calculate current values and what to swap
         swaps = []
