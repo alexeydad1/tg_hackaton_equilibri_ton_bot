@@ -3,7 +3,7 @@ from logging import getLogger
 
 from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.types import Message, CallbackQuery
 
 from src.models import User
 from src.services.analytics import PortfolioAnalytics
