@@ -1,9 +1,9 @@
 """Risk assessment command handler"""
 from logging import getLogger
 
-from aiogram import Router
+from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.types import Message, CallbackQuery
 
 from src.models import User
 from src.services.analytics import PortfolioAnalytics
@@ -101,3 +101,19 @@ async def handler(message: Message, user: dict) -> None:
     except Exception as e:
         logger.error(f"Risk assessment error for user {user["telegram_id"]}: {e}", exc_info=True)
         await message.answer("❌ Ошибка при оценке рисков. Попробуйте позже.")
+
+
+async def risk_callback(callback: CallbackQuery) -> None:
+    """Handle risk button - trigger risk assessment"""
+    await callback.answer()
+
+    # Get user data first
+    from src.bot.middleware.user import get_or_create_user
+    user_data = await get_or_create_user(callback.from_user.id)
+
+    # Call the risk handler directly
+    await handler(callback.message, user_data)
+
+
+# Register callback handler
+router.callback_query.register(risk_callback, F.data == "cmd_risk")

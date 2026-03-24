@@ -1,7 +1,7 @@
 """Rebalancing command handler with interactive flow"""
 from logging import getLogger
 
-from aiogram import Router
+from aiogram import Router, F
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -225,3 +225,19 @@ async def why_handler(message: Message, user: dict, state: FSMContext) -> None:
         "• Отклонение от инвестиционной стратегии",
         parse_mode="HTML"
     )
+
+
+async def rebalance_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    """Handle rebalance button - trigger rebalance flow"""
+    await callback.answer()
+
+    # Get user data first
+    from src.bot.middleware.user import get_or_create_user
+    user_data = await get_or_create_user(callback.from_user.id)
+
+    # Call the rebalance handler directly
+    await handler(callback.message, user_data, state)
+
+
+# Register callback handler
+router.callback_query.register(rebalance_callback, F.data == "cmd_rebalance")

@@ -177,10 +177,35 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
 
     logger.info(f"Menu command callback: {command} from user {callback.from_user.id}")
 
-    # For commands that need FSM state - send as text
-    if command == "rebalance":
-        await callback.message.answer("/rebalance")
-        return
+    # analyze, risk, status - process here (no FSM state needed)
+    await callback.answer()
+
+    # Get user data (create if doesn't exist)
+    from src.models import async_session_maker, User
+    from sqlalchemy import select
+    from src.bot.middleware.user import get_or_create_user
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(User).where(User.telegram_id == callback.from_user.id)
+        )
+        user_obj = result.scalar_one_or_none()
+
+    # Get user data (create if doesn't exist)
+    user_data = await get_or_create_user(callback.from_user.id)
+
+    # Import handlers
+    if command == "analyze":
+        from src.bot.handlers import analyze
+        await analyze.handler(callback.message, user_data)
+    elif command == "risk":
+        from src.bot.handlers import risk as risk_handler
+        await risk_handler.handler(callback.message, user_data)
+    elif command == "status":
+        from src.bot.handlers import status
+        await status.handler(callback.message, user_data)
+    else:
+        await callback.message.answer("❌ Команда не найдена")
 
     await callback.answer()
 
