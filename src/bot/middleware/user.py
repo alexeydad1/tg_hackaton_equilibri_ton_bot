@@ -42,6 +42,7 @@ async def get_or_create_user(telegram_id: int) -> dict:
             "wallet_address": user.wallet_address,
             "risk_profile": user.risk_profile,
             "target_allocation": user.target_allocation,
+            "language": user.language,  # Add language
         }
         return user_data
     finally:

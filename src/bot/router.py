@@ -4,7 +4,7 @@ from aiogram.filters import Command, StateFilter
 from aiogram.types import Message
 
 from src.bot.handlers import (
-    start, help, connect, analyze, status, risk, rebalance, chat, stats
+    start, help, connect, analyze, status, risk, rebalance, chat, stats, language
 )
 
 # Create main router
@@ -24,6 +24,7 @@ router.message.register(rebalance.why_handler, Command("why"))
 router.message.register(chat.handler, Command("chat"))
 router.message.register(chat.exit_handler, Command("exit"))
 router.message.register(stats.handler, Command("stats"))
+router.message.register(language.handler, Command("language"))
 
 # Register callback query handlers
 # IMPORTANT: Register exact matches BEFORE general patterns
@@ -33,6 +34,7 @@ router.callback_query.register(connect.cancel_connect_callback, F.data == "cmd_c
 router.callback_query.register(rebalance.rebalance_callback, F.data == "cmd_rebalance")
 router.callback_query.register(risk.risk_callback, F.data == "cmd_risk")
 router.callback_query.register(chat.exit_chat_callback, F.data == "cmd_exit_chat")
+router.callback_query.register(language.language_callback, F.data.startswith("lang_"))
 router.callback_query.register(start.risk_profile_callback, F.data.startswith("risk_"))
 router.callback_query.register(start.menu_command_callback, F.data.startswith("cmd_"))
 

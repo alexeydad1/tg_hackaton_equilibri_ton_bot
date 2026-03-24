@@ -10,6 +10,7 @@ from src.models import async_session_maker, Portfolio
 from src.services.analytics import PortfolioAnalytics
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
+from src.bot.i18n import t
 from sqlalchemy import delete
 
 logger = getLogger(__name__)
@@ -18,13 +19,13 @@ router = Router()
 
 async def handler(message: Message, user: dict) -> None:
     """Handle /analyze command - show portfolio analysis"""
+    lang = user.get("language", "ru")
+
     if not user.get("wallet_address"):
-        await message.answer(
-            "❌ Сначала подключите кошелек:\n/connect"
-        )
+        await message.answer(t("error_no_wallet", lang))
         return
 
-    await message.answer("🔍 Анализирую портфель...")
+    await message.answer(t("analyzing_portfolio", lang))
 
     try:
         # Get services
@@ -65,7 +66,7 @@ async def handler(message: Message, user: dict) -> None:
 
         if not portfolio_data:
             logger.warning(f"Empty portfolio for user {user['id']} (no jettons, no TON balance)")
-            await message.answer("❌ Портфель пуст или не удалось получить данные.")
+            await message.answer("❌ Портфель пуст или не удалось получить данные." if lang == "ru" else "❌ Portfolio is empty or data unavailable.")
             return
 
         # Calculate allocation
@@ -106,9 +107,9 @@ async def handler(message: Message, user: dict) -> None:
             allocation, user["risk_profile"]
         )
 
-        # Generate explanation with LLM
+        # Generate explanation with LLM (pass user's language)
         explanation = await llm.generate_portfolio_explanation(
-            allocation, risk_assessment, language="ru", user_id=user["id"]
+            allocation, risk_assessment, language=lang, user_id=user["id"]
         )
 
         # Format response
@@ -126,19 +127,40 @@ async def handler(message: Message, user: dict) -> None:
         elif isinstance(risk_profile_display, str) and risk_profile_display.startswith("RiskProfile."):
             risk_profile_display = risk_profile_display.split(".", 1)[1]
 
-        response = f"""
-📊 <b>Анализ портфеля</b>
+        # Localized labels
+        if lang == "ru":
+            title = "📊 <b>Анализ портфеля</b>"
+            total_label = "💰 <b>Общая стоимость:</b>"
+            composition_label = "<b>Состав:</b>"
+            risk_label = "⚠️ <b>Риск:</b>"
+            risk_score_label = "📈 <b>Оценка риска:</b>"
+            profile_label = "<b>Профиль:</b>"
+            ai_analysis_label = "💬 <b>Анализ AI:</b>"
+            error_msg = "❌ Ошибка при анализе портфеля. Попробуйте позже."
+            empty_msg = "❌ Портфель пуст или не удалось получить данные."
+        else:
+            title = "📊 <b>Portfolio Analysis</b>"
+            total_label = "💰 <b>Total Value:</b>"
+            composition_label = "<b>Composition:</b>"
+            risk_label = "⚠️ <b>Risk:</b>"
+            risk_score_label = "📈 <b>Risk Score:</b>"
+            profile_label = "<b>Profile:</b>"
+            ai_analysis_label = "💬 <b>AI Analysis:</b>"
+            error_msg = "❌ Error analyzing portfolio. Please try again later."
+            empty_msg = "❌ Portfolio is empty or data unavailable."
 
-💰 <b>Общая стоимость:</b> ${allocation.get('total_value_usd', 0)}
+        response = f"""{title}
 
-<b>Состав:</b>
+{total_label} ${allocation.get('total_value_usd', 0)}
+
+{composition_label}
 {chr(10).join(tokens_list)}
 
-⚠️ <b>Риск:</b> {risk_assessment.get('level', 'UNKNOWN')}
-📈 <b>Оценка риска:</b> {risk_assessment.get('score', 0)}/100
-{'✅' if risk_assessment.get('matches_profile') else '⚠️'} <b>Профиль:</b> {risk_profile_display.upper()}
+{risk_label} {risk_assessment.get('level', 'UNKNOWN')}
+{risk_score_label} {risk_assessment.get('score', 0)}/100
+{'✅' if risk_assessment.get('matches_profile') else '⚠️'} {profile_label} {risk_profile_display.upper()}
 
-💬 <b>Анализ AI:</b>
+{ai_analysis_label}
 {explanation}
         """.strip()
 
@@ -146,4 +168,4 @@ async def handler(message: Message, user: dict) -> None:
 
     except Exception as e:
         logger.error(f"Analysis error for user {user["telegram_id"]}: {e}", exc_info=True)
-        await message.answer("❌ Ошибка при анализе портфеля. Попробуйте позже.")
+        await message.answer("❌ Ошибка при анализе портфеля. Попробуйте позже." if lang == "ru" else "❌ Error analyzing portfolio. Please try again later.")

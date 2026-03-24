@@ -9,6 +9,7 @@ from aiogram.types import Message
 from src.models import User
 from src.services.analytics import PortfolioAnalytics
 from src.services.ton_api import get_tonapi
+from src.bot.i18n import t
 
 logger = getLogger(__name__)
 router = Router()
@@ -16,13 +17,15 @@ router = Router()
 
 async def handler(message: Message, user: dict) -> None:
     """Handle /status command - show drift from target allocation"""
+    lang = user.get("language", "ru")
+
     if not user.get("wallet_address"):
-        await message.answer(
-            "❌ Сначала подключите кошелек:\n/connect"
-        )
+        await message.answer(t("error_no_wallet", lang))
         return
 
-    await message.answer("📈 Проверяю статус...")
+    # Send loading message
+    loading_msg = "📈 Проверяю статус..." if lang == "ru" else "📈 Checking status..."
+    await message.answer(loading_msg)
 
     try:
         # Get services
@@ -72,8 +75,9 @@ async def handler(message: Message, user: dict) -> None:
             emoji = "✅" if abs(drift_val) < 5 else "⚠️" if abs(drift_val) < 15 else "🔴"
             direction = "↑" if drift_val > 0 else "↓" if drift_val < 0 else "→"
 
+            target_label = "цель" if lang == "ru" else "target"
             tokens_status.append(
-                f"  {emoji} <b>{token}</b>: {current}% (цель {target}%) {direction} {abs(drift_val):.1f}%"
+                f"  {emoji} <b>{token}</b>: {current}% ({target_label} {target}%) {direction} {abs(drift_val):.1f}%"
             )
 
         max_drift = drift_analysis.get("max_drift", 0)
@@ -81,24 +85,48 @@ async def handler(message: Message, user: dict) -> None:
         threshold = drift_analysis.get("threshold", 15)
 
         status_emoji = "🔴" if needs_rebalance else "✅"
-        status_text = "Требуется ребалансировка" if needs_rebalance else "В пределах нормы"
+        if lang == "ru":
+            status_text = "Требуется ребалансировка" if needs_rebalance else "В пределах нормы"
+            title = "📊 <b>Статус портфеля</b>"
+            value_label = "💰 <b>Стоимость:</b>"
+            deviation_label = "<b>Отклонение от цели:</b>"
+            max_dev_label = "<b>Макс. отклонение:</b>"
+            threshold_label = "порог"
+            status_label = "🎯 <b>Статус:</b>"
+            recommend = f"⚠️ Рекомендую: /rebalance" if needs_rebalance else "✅ Портфель сбалансирован"
+            empty_msg = "❌ Портфель пуст или не удалось получить данные."
+            error_msg = "❌ Ошибка при проверке статуса. Попробуйте позже."
+        else:
+            status_text = "Rebalancing required" if needs_rebalance else "Within normal range"
+            title = "📊 <b>Portfolio Status</b>"
+            value_label = "💰 <b>Value:</b>"
+            deviation_label = "<b>Drift from target:</b>"
+            max_dev_label = "<b>Max drift:</b>"
+            threshold_label = "threshold"
+            status_label = "🎯 <b>Status:</b>"
+            recommend = f"⚠️ Recommend: /rebalance" if needs_rebalance else "✅ Portfolio balanced"
+            empty_msg = "❌ Portfolio is empty or data unavailable."
+            error_msg = "❌ Error checking status. Please try again later."
 
-        response = f"""
-📊 <b>Статус портфеля</b>
+        if not portfolio_data:
+            await message.answer(empty_msg)
+            return
 
-💰 <b>Стоимость:</b> ${allocation.get('total_value_usd', 0)}
+        response = f"""{title}
 
-<b>Отклонение от цели:</b>
+{value_label} ${allocation.get('total_value_usd', 0)}
+
+{deviation_label}
 {chr(10).join(tokens_status)}
 
-{status_emoji} <b>Макс. отклонение:</b> {max_drift}% (порог: {threshold}%)
-🎯 <b>Статус:</b> {status_text}
+{status_emoji} {max_dev_label} {max_drift}% ({threshold_label}: {threshold}%)
+{status_label} {status_text}
 
-{f"⚠️ Рекомендую: /rebalance" if needs_rebalance else "✅ Портфель сбалансирован"}
+{recommend}
         """.strip()
 
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
         logger.error(f"Status error for user {user["telegram_id"]}: {e}", exc_info=True)
-        await message.answer("❌ Ошибка при проверке статуса. Попробуйте позже.")
+        await message.answer(error_msg)

@@ -3,29 +3,18 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from src.bot.i18n import t
+
 router = Router()
 
 
-async def handler(message: Message) -> None:
+async def handler(message: Message, user: dict = None) -> None:
     """Handle /help command"""
-    help_text = """
-📖 <b>Команды бота:</b>
+    if user is None:
+        from src.bot.middleware.user import get_or_create_user
+        user = await get_or_create_user(message.from_user.id)
 
-/start — Начать работу с ботом
-/analyze — Анализ портфеля
-/rebalance — Получить рекомендацию по ребалансировке
-/status — Текущий статус портфеля
-/chat — Задать вопрос
-/connect — Подключить кошелек
-
-🤖 <b>О боте:</b>
-Я анализирую твой портфель на TON блокчейне и помогу управлять рисками.
-Все решения объясняю на простом языке.
-
-💬 <b>Примеры вопросов:</b>
-• "Почему стоит продать TON?"
-• "Какие риски у моего портфеля?"
-• "Когда лучше ребалансировать?"
-    """.strip()
+    lang = user.get("language", "ru")
+    help_text = t("help_text", lang)
 
     await message.answer(help_text, parse_mode="HTML")

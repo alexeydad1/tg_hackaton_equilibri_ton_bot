@@ -26,6 +26,7 @@ class User(Base):
         SQLEnum(RiskProfile), default=RiskProfile.BALANCED, nullable=False
     )
     target_allocation: Mapped[dict] = mapped_column(JSON, nullable=False)  # {"TON": 0.5, "USDT": 0.5}
+    language: Mapped[str] = mapped_column(String(2), default="ru", nullable=False)  # "ru" or "en"
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None), nullable=False)
 

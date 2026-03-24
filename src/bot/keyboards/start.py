@@ -3,25 +3,38 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 
-def get_risk_profile_keyboard() -> InlineKeyboardMarkup:
+def get_risk_profile_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     """Get risk profile selection keyboard"""
     builder = InlineKeyboardBuilder()
 
+    if lang == "ru":
+        buttons = [
+            "🛡️ Консервативный (40% TON / 60% USDT)",
+            "⚖️ Балансированный (50% TON / 50% USDT)",
+            "🚀 Агрессивный (70% TON / 30% USDT)",
+        ]
+    else:
+        buttons = [
+            "🛡️ Conservative (40% TON / 60% USDT)",
+            "⚖️ Balanced (50% TON / 50% USDT)",
+            "🚀 Aggressive (70% TON / 30% USDT)",
+        ]
+
     builder.row(
         InlineKeyboardButton(
-            text="🛡️ Консервативный (40% TON / 60% USDT)",
+            text=buttons[0],
             callback_data="risk_conservative"
         ),
     )
     builder.row(
         InlineKeyboardButton(
-            text="⚖️ Балансированный (50% TON / 50% USDT)",
+            text=buttons[1],
             callback_data="risk_balanced"
         ),
     )
     builder.row(
         InlineKeyboardButton(
-            text="🚀 Агрессивный (70% TON / 30% USDT)",
+            text=buttons[2],
             callback_data="risk_aggressive"
         ),
     )

@@ -9,6 +9,7 @@ from src.models import User
 from src.services.analytics import PortfolioAnalytics
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
+from src.bot.i18n import t
 
 logger = getLogger(__name__)
 router = Router()
@@ -16,13 +17,13 @@ router = Router()
 
 async def handler(message: Message, user: dict) -> None:
     """Handle /risk command - show risk assessment"""
+    lang = user.get("language", "ru")
+
     if not user.get("wallet_address"):
-        await message.answer(
-            "❌ Сначала подключите кошелек:\n/connect"
-        )
+        await message.answer(t("error_no_wallet", lang))
         return
 
-    await message.answer("⚠️ Анализирую риски...")
+    await message.answer(t("assessing_risk", lang))
 
     try:
         # Get services
@@ -34,7 +35,7 @@ async def handler(message: Message, user: dict) -> None:
         portfolio_data = await tonapi.get_portfolio(user.get("wallet_address"), user_id=user["id"])
 
         if not portfolio_data:
-            await message.answer("❌ Портфель пуст или не удалось получить данные.")
+            await message.answer("❌ Портфель пуст или не удалось получить данные." if lang == "ru" else "❌ Portfolio is empty or data unavailable.")
             return
 
         # Add TON balance
@@ -81,26 +82,47 @@ async def handler(message: Message, user: dict) -> None:
             "UNKNOWN": "⚪",
         }
 
-        response = f"""
-⚠️ <b>Оценка рисков</b>
+        # Localized labels
+        if lang == "ru":
+            title = "⚠️ <b>Оценка рисков</b>"
+            profile_label = "🎯 <b>Ваш профиль:</b>"
+            risk_label = "<b>Текущий риск:</b>"
+            score_label = "📊 <b>Балл риска:</b>"
+            matches_label = "<b>Соответствие профилю:</b>"
+            yes_no = "Да" if matches_profile else "Нет"
+            recommend_label = "💡 <b>Рекомендация:</b>"
+            value_label = "💰 <b>Стоимость портфеля:</b>"
+            error_msg = "❌ Ошибка при оценке рисков. Попробуйте позже."
+        else:
+            title = "⚠️ <b>Risk Assessment</b>"
+            profile_label = "🎯 <b>Your profile:</b>"
+            risk_label = "<b>Current risk:</b>"
+            score_label = "📊 <b>Risk score:</b>"
+            matches_label = "<b>Profile match:</b>"
+            yes_no = "Yes" if matches_profile else "No"
+            recommend_label = "💡 <b>Recommendation:</b>"
+            value_label = "💰 <b>Portfolio value:</b>"
+            error_msg = "❌ Error assessing risk. Please try again later."
 
-🎯 <b>Ваш профиль:</b> {risk_profile_display.upper()}
-{risk_emojis.get(risk_level, "⚪")} <b>Текущий риск:</b> {risk_level}
-📊 <b>Балл риска:</b> {risk_score}/100
+        response = f"""{title}
 
-{'✅' if matches_profile else '⚠️'} <b>Соответствие профилю:</b> {'Да' if matches_profile else 'Нет'}
+{profile_label} {risk_profile_display.upper()}
+{risk_emojis.get(risk_level, "⚪")} {risk_label} {risk_level}
+{score_label} {risk_score}/100
 
-💡 <b>Рекомендация:</b>
+{'✅' if matches_profile else '⚠️'} {matches_label} {yes_no}
+
+{recommend_label}
 {recommendation}
 
-💰 <b>Стоимость портфеля:</b> ${allocation.get('total_value_usd', 0)}
+{value_label} ${allocation.get('total_value_usd', 0)}
         """.strip()
 
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
         logger.error(f"Risk assessment error for user {user["telegram_id"]}: {e}", exc_info=True)
-        await message.answer("❌ Ошибка при оценке рисков. Попробуйте позже.")
+        await message.answer(error_msg)
 
 
 async def risk_callback(callback: CallbackQuery) -> None:

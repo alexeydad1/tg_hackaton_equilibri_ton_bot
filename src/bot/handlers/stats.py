@@ -8,6 +8,7 @@ from aiogram.types import Message
 
 from src.services.usage_tracker import UsageTracker
 from src.services.ton_api import get_tonapi
+from src.bot.i18n import t
 
 logger = getLogger(__name__)
 router = Router()
@@ -39,7 +40,10 @@ async def get_usd_to_rub_rate() -> float:
 
 async def handler(message: Message, user: dict) -> None:
     """Handle /stats command - show API usage statistics"""
-    await message.answer("📊 Собираю статистику...")
+    lang = user.get("language", "ru")
+
+    loading_msg = "📊 Собираю статистику..." if lang == "ru" else "📊 Gathering statistics..."
+    await message.answer(loading_msg)
 
     try:
         # Get current USD to RUB rate
@@ -55,54 +59,87 @@ async def handler(message: Message, user: dict) -> None:
             user_id=user.get("id"), days=7
         )
 
+        # Localized labels
+        if lang == "ru":
+            llm_title = "🤖 <b>LLM Usage (последние 7 дней)</b>"
+            requests_label = "📊 Запросов:"
+            tokens_label = "🔢 Токенов:"
+            cost_label = "💰 Стоимость:"
+            time_label = "⏱️ Сред. время:"
+            by_type_label = "<b>По типам:</b>"
+            req_word = "запросов"
+            tokens_word = "токенов"
+            ms_word = "мс"
+            no_data = "Нет данных"
+            tonapi_title = "🔗 <b>TonAPI Usage (последние 7 дней)</b>"
+            success_label = "✅ Успешных:"
+            by_endpoint_label = "<b>По endpoint:</b>"
+            title = "📊 <b>Статистика использования</b>"
+            note = "💡 <b>Примечание:</b> Стоимость LLM рассчитывается приблизительно."
+            error_msg = "❌ Ошибка при получении статистики. Попробуйте позже."
+        else:
+            llm_title = "🤖 <b>LLM Usage (last 7 days)</b>"
+            requests_label = "📊 Requests:"
+            tokens_label = "🔢 Tokens:"
+            cost_label = "💰 Cost:"
+            time_label = "⏱️ Avg time:"
+            by_type_label = "<b>By type:</b>"
+            req_word = "requests"
+            tokens_word = "tokens"
+            ms_word = "ms"
+            no_data = "No data"
+            tonapi_title = "🔗 <b>TonAPI Usage (last 7 days)</b>"
+            success_label = "✅ Success rate:"
+            by_endpoint_label = "<b>By endpoint:</b>"
+            title = "📊 <b>Usage Statistics</b>"
+            note = "💡 <b>Note:</b> LLM cost is approximate."
+            error_msg = "❌ Error fetching statistics. Please try again later."
+
         # Format LLM stats
         if "error" not in llm_stats:
             cost_usd = llm_stats.get('total_cost_usd', 0)
             cost_rub = cost_usd * rub_rate
 
-            llm_section = f"""
-🤖 <b>LLM Usage (последние 7 дней)</b>
+            llm_section = f"""{llm_title}
 
-📊 Запросов: {llm_stats.get('total_requests', 0)}
-🔢 Токенов: {llm_stats.get('total_tokens', 0)}
-💰 Стоимость: {cost_rub:.2f} ₽ (${cost_usd:.4f})
-⏱️ Сред. время: {llm_stats.get('avg_response_time_ms', 0)}мс
+{requests_label} {llm_stats.get('total_requests', 0)}
+{tokens_label} {llm_stats.get('total_tokens', 0)}
+{cost_label} {cost_rub:.2f} ₽ (${cost_usd:.4f})
+{time_label} {llm_stats.get('avg_response_time_ms', 0)}{ms_word}
 
-<b>По типам:</b>
+{by_type_label}
 """
             for req_type, data in llm_stats.get('by_type', {}).items():
-                llm_section += f"• {req_type}: {data['count']} запросов, {data['tokens']} токенов\n"
+                llm_section += f"• {req_type}: {data['count']} {req_word}, {data['tokens']} {tokens_word}\n"
         else:
-            llm_section = "\n🤖 <b>LLM Usage:</b> Нет данных\n"
+            llm_section = f"\n🤖 <b>LLM Usage:</b> {no_data}\n"
 
         # Format TonAPI stats
         if "error" not in tonapi_stats:
-            tonapi_section = f"""
-🔗 <b>TonAPI Usage (последние 7 дней)</b>
+            tonapi_section = f"""{tonapi_title}
 
-📊 Запросов: {tonapi_stats.get('total_requests', 0)}
-✅ Успешных: {tonapi_stats.get('success_rate', 0)}%
-⏱️ Сред. время: {tonapi_stats.get('avg_response_time_ms', 0)}мс
+{requests_label} {tonapi_stats.get('total_requests', 0)}
+{success_label} {tonapi_stats.get('success_rate', 0)}%
+{time_label} {tonapi_stats.get('avg_response_time_ms', 0)}{ms_word}
 
-<b>По endpoint:</b>
+{by_endpoint_label}
 """
             for endpoint, data in tonapi_stats.get('by_endpoint', {}).items():
-                tonapi_section += f"• {endpoint}: {data['count']} запросов, {data['avg_time']:.0f}мс\n"
+                tonapi_section += f"• {endpoint}: {data['count']} {req_word}, {data['avg_time']:.0f}{ms_word}\n"
         else:
-            tonapi_section = "\n🔗 <b>TonAPI Usage:</b> Нет данных\n"
+            tonapi_section = f"\n🔗 <b>TonAPI Usage:</b> {no_data}\n"
 
-        response = f"""
-📊 <b>Статистика использования</b>
+        response = f"""{title}
 
 {llm_section}
 
 {tonapi_section}
 
-💡 <b>Примечание:</b> Стоимость LLM рассчитывается приблизительно.
+{note}
         """.strip()
 
         await message.answer(response, parse_mode="HTML")
 
     except Exception as e:
         logger.error(f"Stats error for user {user.get('telegram_id')}: {e}", exc_info=True)
-        await message.answer("❌ Ошибка при получении статистики. Попробуйте позже.")
+        await message.answer(error_msg)

@@ -37,6 +37,7 @@ async def set_bot_commands(bot: Bot) -> None:
         BotCommand(command="rebalance", description="⚖️ Ребалансировка"),
         BotCommand(command="chat", description="💬 AI помощник"),
         BotCommand(command="stats", description="📉 Статистика"),
+        BotCommand(command="language", description="🌐 Language / Язык"),
         BotCommand(command="help", description="❓ Помощь"),
     ]
     await bot.set_my_commands(commands)

@@ -8,46 +8,46 @@ from aiogram.types import Message, CallbackQuery
 from src.models import User, RiskProfile
 from src.bot.handlers.help import handler as help_handler
 from src.bot.handlers import connect, analyze, risk, status, rebalance
+from src.bot.i18n import t
 
 logger = getLogger(__name__)
 router = Router()
 
 
-async def handler(message: Message) -> None:
+async def handler(message: Message, user: dict = None) -> None:
     """Handle /start command - begin onboarding"""
+    if user is None:
+        from src.bot.middleware.user import get_or_create_user
+        user = await get_or_create_user(message.from_user.id)
+
     user_name = message.from_user.first_name
+    lang = user.get("language", "ru")
 
-    welcome_text = f"""
-👋 Привет, {user_name}!
-
-Я — твой AI-помощник для управления крипто-портфелем на TON.
-
-🔍 <b>Что я умею:</b>
-• Анализировать твой портфель
-• Советовать когда ребалансировать
-• Объяснять решения на простом языке
-• Выполнять свопы через DEX
-
-🚀 <b>Давай начнём!</b>
-
-Сначала выбери свой риск-профиль:
-    """.strip()
+    welcome_text = t("welcome", lang, name=user_name)
 
     await message.answer(welcome_text, parse_mode="HTML")
 
     # Show risk profile selection keyboard
     from src.bot.keyboards.start import get_risk_profile_keyboard
 
-    keyboard = get_risk_profile_keyboard()
+    keyboard = get_risk_profile_keyboard(lang)
+
+    # Get risk profile descriptions with percentages
+    risk_texts = {
+        "CONSERVATIVE": "🛡️ <b>Консервативный</b> — 40% TON, 60% стейблкоинов (минимальный риск)\n" if lang == "ru"
+                      else "🛡️ <b>Conservative</b> — 40% TON, 60% stablecoins (minimal risk)\n",
+        "BALANCED": "⚖️ <b>Балансированный</b> — 50% TON, 50% стейблкоинов (средний риск)\n" if lang == "ru"
+                   else "⚖️ <b>Balanced</b> — 50% TON, 50% stablecoins (moderate risk)\n",
+        "AGGRESSIVE": "🚀 <b>Агрессивный</b> — 70% TON, 30% стейблкоинов (высокий риск, высокий доход)" if lang == "ru"
+                     else "🚀 <b>Aggressive</b> — 70% TON, 30% stablecoins (high risk, high return)",
+    }
+
     await message.answer(
-        "Выбери риск-профиль для управления портфелем:\n\n"
-        "• <b>Консервативный</b> — 40% TON, 60% стейблкоинов (минимальный риск)\n"
-        "• <b>Балансированный</b> — 50% TON, 50% стейблкоинов (средний риск)\n"
-        "• <b>Агрессивный</b> — 70% TON, 30% стейблкоинов (высокий риск, высокий доход)",
+        t("select_risk_profile", lang) + "\n\n" + "\n".join(risk_texts.values()),
         parse_mode="HTML"
     )
     await message.answer(
-        "Нажми кнопку ниже:",
+        "Нажми кнопку ниже:" if lang == "ru" else "Press button below:",
         reply_markup=keyboard
     )
 
@@ -67,14 +67,16 @@ async def risk_profile_callback(callback: CallbackQuery) -> None:
     selected_profile = risk_map.get(risk_choice)
 
     if not selected_profile:
-        await callback.answer("❌ Неверный выбор")
+        await callback.answer("❌ Неверный выбор" if False else "❌ Invalid choice")
         return
 
     # Update user risk profile
     from src.models import async_session_maker, User
     from sqlalchemy import select, update
+    from src.bot.middleware.user import get_or_create_user
 
     wallet_address = None
+    lang = "ru"  # default
     try:
         async with async_session_maker() as session:
             result = await session.execute(
@@ -102,24 +104,26 @@ async def risk_profile_callback(callback: CallbackQuery) -> None:
 
             await session.commit()
 
-            # Get wallet address for later check
+            # Get wallet address and language for later check
             wallet_address = user_obj.wallet_address
+            lang = user_obj.language
 
         logger.info(f"User {telegram_id} selected risk profile: {selected_profile.value}")
     except Exception as e:
         logger.error(f"Error updating user {telegram_id}: {e}", exc_info=True)
-        await callback.answer("❌ Ошибка сохранения")
+        await callback.answer("❌ Ошибка сохранения" if lang == "ru" else "❌ Save error")
         return
 
-    await callback.answer(f"✅ Выбран: {selected_profile.value}")
-
-    # Send confirmation message
+    # Profile name translations
     profile_names = {
-        RiskProfile.CONSERVATIVE: "🛡️ Консервативный",
-        RiskProfile.BALANCED: "⚖️ Балансированный",
-        RiskProfile.AGGRESSIVE: "🚀 Агрессивный",
+        RiskProfile.CONSERVATIVE: t("risk_conservative", lang),
+        RiskProfile.BALANCED: t("risk_balanced", lang),
+        RiskProfile.AGGRESSIVE: t("risk_aggressive", lang),
     }
 
+    await callback.answer(f"✅ {profile_names[selected_profile]}")
+
+    # Target allocation text
     allocation_map = {
         RiskProfile.CONSERVATIVE: {"TON": 0.40, "USDT": 0.60},
         RiskProfile.BALANCED: {"TON": 0.50, "USDT": 0.50},
@@ -128,25 +132,32 @@ async def risk_profile_callback(callback: CallbackQuery) -> None:
 
     allocation_text = ", ".join([f"{k}: {int(v*100)}%" for k, v in allocation_map[selected_profile].items()])
 
+    # Button labels
+    btn_analyze = t("cmd_analyze", lang)
+    btn_rebalance = t("cmd_rebalance", lang)
+    btn_risk = t("cmd_risk", lang)
+    btn_status = t("cmd_status", lang)
+    btn_connect = t("button_connect", lang)
+
     # Check if wallet already connected
     if wallet_address:
         try:
             from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="📊 Анализ портфеля", callback_data="cmd_analyze")],
-                [InlineKeyboardButton(text="⚖️ Ребалансировка", callback_data="cmd_rebalance")],
-                [InlineKeyboardButton(text="⚠️ Риски", callback_data="cmd_risk")],
-                [InlineKeyboardButton(text="📈 Статус", callback_data="cmd_status")],
+                [InlineKeyboardButton(text=btn_analyze, callback_data="cmd_analyze")],
+                [InlineKeyboardButton(text=btn_rebalance, callback_data="cmd_rebalance")],
+                [InlineKeyboardButton(text=btn_risk, callback_data="cmd_risk")],
+                [InlineKeyboardButton(text=btn_status, callback_data="cmd_status")],
             ])
 
             await callback.message.edit_text(
                 f"{profile_names[selected_profile]}\n\n"
-                f"📊 <b>Целевое распределение:</b>\n"
+                f"📊 <b>Целевое распределение:</b>\n" if lang == "ru" else f"📊 <b>Target allocation:</b>\n"
                 f"{allocation_text}\n\n"
-                f"✅ Профиль настроен!\n"
-                f"✅ Кошелек уже подключен: <code>{wallet_address[:10]}...{wallet_address[-6:]}</code>\n\n"
-                f"<b>Выберите действие:</b>",
+                f"✅ Профиль настроен!\n" if lang == "ru" else f"✅ Profile configured!\n"
+                f"✅ Кошелек уже подключен: <code>{wallet_address[:10]}...{wallet_address[-6:]}</code>\n\n" if lang == "ru" else f"✅ Wallet already connected: <code>{wallet_address[:10]}...{wallet_address[-6:]}</code>\n\n"
+                f"<b>Выберите действие:</b>" if lang == "ru" else f"<b>Select action:</b>",
                 parse_mode="HTML",
                 reply_markup=keyboard
             )
@@ -157,15 +168,15 @@ async def risk_profile_callback(callback: CallbackQuery) -> None:
             from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="🔗 Подключить кошелек", callback_data="cmd_connect")]
+                [InlineKeyboardButton(text=btn_connect, callback_data="cmd_connect")]
             ])
 
             await callback.message.edit_text(
                 f"{profile_names[selected_profile]}\n\n"
-                f"📊 <b>Целевое распределение:</b>\n"
+                f"📊 <b>Целевое распределение:</b>\n" if lang == "ru" else f"📊 <b>Target allocation:</b>\n"
                 f"{allocation_text}\n\n"
-                f"✅ Профиль настроен!\n\n"
-                f"🔗 <b>Следующий шаг:</b> подключите кошелёк",
+                f"✅ Профиль настроен!\n\n" if lang == "ru" else f"✅ Profile configured!\n\n"
+                f"🔗 <b>Следующий шаг:</b> подключите кошелёк" if lang == "ru" else f"🔗 <b>Next step:</b> connect wallet",
                 parse_mode="HTML",
                 reply_markup=keyboard
             )
@@ -216,30 +227,6 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
 
     await callback.answer()
 
-    # Get user from database first
-    from src.models import async_session_maker, User
-    from sqlalchemy import select
-    from src.bot.middleware.user import get_or_create_user
-
-    async with async_session_maker() as session:
-        result = await session.execute(
-            select(User).where(User.telegram_id == callback.from_user.id)
-        )
-        user_obj = result.scalar_one_or_none()
-
-    # Get user data (create if doesn't exist)
-    user_data = await get_or_create_user(callback.from_user.id)
-
-    # Import handlers
-    if command == "analyze":
-        await analyze.handler(callback.message, user_data)
-    elif command == "risk":
-        await risk.handler(callback.message, user_data)
-    elif command == "status":
-        await status.handler(callback.message, user_data)
-    else:
-        await callback.message.answer("❌ Команда не найдена")
-
 
 router.callback_query.register(menu_command_callback, F.data.startswith("cmd_"))
 
@@ -250,8 +237,10 @@ async def first_message_handler(message: Message, user: dict) -> None:
     if message.text and not message.text.startswith("/"):
         # This is a regular text message, might be user's first message
         user_name = message.from_user.first_name
+        lang = user.get("language", "ru")
 
-        welcome_text = f"""
+        if lang == "ru":
+            welcome_text = f"""
 👋 Привет, {user_name}!
 
 Добро пожаловать в <b>EquilibriTON</b> — AI-помощник для управления крипто-портфелем на TON.
@@ -263,12 +252,28 @@ async def first_message_handler(message: Message, user: dict) -> None:
 • 💬 Отвечать на вопросы
 
 Нажми <b>/start</b> чтобы начать!
-        """.strip()
+            """.strip()
+            btn_text = "🚀 Начать"
+        else:
+            welcome_text = f"""
+👋 Hello {user_name}!
+
+Welcome to <b>EquilibriTON</b> — AI assistant for managing crypto portfolio on TON blockchain.
+
+🤖 <b>What I can do:</b>
+• 📊 Analyze portfolio
+• ⚖️ Advise when to rebalance
+• ⚠️ Assess risks
+• 💬 Answer questions
+
+Press <b>/start</b> to get started!
+            """.strip()
+            btn_text = "🚀 Get Started"
 
         from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🚀 Начать", callback_data="cmd_start_begin")]
+            [InlineKeyboardButton(text=btn_text, callback_data="cmd_start_begin")]
         ])
 
         await message.answer(welcome_text, parse_mode="HTML", reply_markup=keyboard)
