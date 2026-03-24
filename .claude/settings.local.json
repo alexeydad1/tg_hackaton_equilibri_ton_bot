@@ -47,7 +47,8 @@
       "Bash(curl -s \"https://tonapi.io/v2/accounts/UQCKoN_VJxMHQv5JNCM30TSexoLedPhmzF6BSK8gZhut71Uw/jettons?currencies=usd\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")",
       "Bash(curl -s \"https://tonapi.io/v2/rates?tokens=TON\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")",
       "Bash(curl -s \"https://tonapi.io/v2/rates?currencies=usd&tokens=TON\" -H \"Authorization: Bearer AE5G5UMWQE6UH5QAAAAHUBWK3I2OSFXFICPSSUT5RHK7FNP3GPUNEFFRQ37IPSLQRM6LP5A\")",
-      "Bash(grep -A 50 \"Token OG: balance=10000, price=$0\")"
+      "Bash(grep -A 50 \"Token OG: balance=10000, price=$0\")",
+      "Bash(docker exec:*)"
     ]
   }
 }

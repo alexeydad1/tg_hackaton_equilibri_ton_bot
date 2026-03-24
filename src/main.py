@@ -58,7 +58,7 @@ async def set_bot_commands(bot: Bot) -> None:
 /rebalance — Ребалансировка / Rebalancing
 /chat — AI помощник / AI assistant
 /stats — Статистика / Statistics
-/language — Language / Язык""".strip()
+/language — Язык  / Language""".strip()
 
     await bot.set_my_description(description)
     logger.info("Bot description set")
