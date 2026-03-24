@@ -44,29 +44,27 @@ async def set_bot_commands(bot: Bot) -> None:
     logger.info("Bot commands menu set")
 
     # Set bot description (shown in bot profile)
-    description = """EquilibriTON — AI-помощник для управления крипто-портфелем на TON blockchain
+    description = """EquilibriTON — AI-помощник для управления крипто-портфелем на TON
 
 Что я умею:
 • Анализировать портфель в реальном времени
-• Рассчитывать риски и drift от целевого распределения
-• Рекомендовать когда ребалансировать
+• Рассчитывать риски и рекомендовать ребалансировку
 • Отвечать на вопросы о портфеле
 • Отправлять алерты о критических отклонениях
 
-Как начать:
-Нажми /start чтобы выбрать риск-профиль и подключить кошелек
-
 Основные команды:
-/analyze — анализ портфеля
-/rebalance — план ребалансировки
-/chat — AI помощник
-/stats — статистика""".strip()
+/start — Начать работу / Get started
+/analyze — Анализ портфеля / Analysis
+/rebalance — Ребалансировка / Rebalancing
+/chat — AI помощник / AI assistant
+/stats — Статистика / Statistics
+/language — Language / Язык""".strip()
 
     await bot.set_my_description(description)
     logger.info("Bot description set")
 
     # Set short description (shown in bot list)
-    short_description = "AI-помощник для управления крипто-портфелем на TON. Анализ, риски, ребалансировка."
+    short_description = "AI assistant for managing crypto portfolio on TON blockchain. Analysis, risks, rebalancing."
     await bot.set_my_short_description(short_description)
     logger.info("Bot short description set")
 
