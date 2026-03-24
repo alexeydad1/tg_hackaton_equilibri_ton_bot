@@ -169,25 +169,24 @@ async def approve_handler(message: Message, user: dict, state: FSMContext) -> No
         await state.clear()
         return
 
-    await message.answer("✅ Ребалансировка подтверждена!")
+    await message.answer("✅ План ребалансировки принят!")
 
-    # TODO: Execute swaps (will be implemented in DEX swap integration task)
+    # NOTE: Auto-swaps via DEX integration coming in future version
+    # Current version provides recommendations for manual execution
     swaps = plan.get("swaps", [])
 
     if swaps:
         swap_list = []
         for swap in swaps:
             swap_list.append(
-                f"{swap.get('amount_usd', 0)} {swap.get('from_token')} → {swap.get('to_token')}"
+                f"💰 Продать {swap.get('amount_usd', 0):.2f} {swap.get('from_token')} → купить {swap.get('to_token')}"
             )
 
         await message.answer(
-            f"🔄 <b>План исполнения:</b>\n" + "\n".join(swap_list),
+            f"📋 <b>Рекомендации:</b>\n" + "\n".join(swap_list) +
+            "\n\nℹ️ <b>Важно:</b> Текущая версия предоставляет рекомендации. "
+            "Автоматическое исполнение свопов через DEX запланировано в следующей версии.",
             parse_mode="HTML"
-        )
-        await message.answer(
-            "⏳ Интеграция с DEX в разработке...\n"
-            "Свопы будут выполнены после подключения TON Connect."
         )
     else:
         await message.answer("ℹ️ Нет свопов для исполнения.")
