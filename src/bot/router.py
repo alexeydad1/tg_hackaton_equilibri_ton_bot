@@ -28,6 +28,7 @@ router.message.register(stats.handler, Command("stats"))
 # Register callback query handlers
 # IMPORTANT: Register exact matches BEFORE general patterns
 router.callback_query.register(start.start_begin_callback, F.data == "cmd_start_begin")
+router.callback_query.register(connect.connect_callback, F.data == "cmd_connect")
 router.callback_query.register(connect.cancel_connect_callback, F.data == "cmd_cancel_connect")
 router.callback_query.register(chat.exit_chat_callback, F.data == "cmd_exit_chat")
 router.callback_query.register(start.risk_profile_callback, F.data.startswith("risk_"))
