@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # Application
     environment: str = Field(default="development")
     log_level: str = Field(default="INFO")
+    monitor_check_interval_minutes: int = Field(default=10, description="Portfolio monitoring check interval in minutes")
 
     @property
     def database_url(self) -> str:

@@ -1,13 +1,16 @@
 """Portfolio analysis command handlers"""
 from logging import getLogger
+from decimal import Decimal
 
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from src.models import async_session_maker, Portfolio
 from src.services.analytics import PortfolioAnalytics
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
+from sqlalchemy import delete
 
 logger = getLogger(__name__)
 router = Router()
@@ -67,6 +70,36 @@ async def handler(message: Message, user: dict) -> None:
 
         # Calculate allocation
         allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
+
+        # Save portfolio to database
+        try:
+            async with async_session_maker() as session:
+                # Delete old portfolio entries for this user
+                await session.execute(
+                    delete(Portfolio).where(Portfolio.user_id == user["id"])
+                )
+
+                # Insert new portfolio entries
+                target_pct_dict = {k: Decimal(str(v)) for k, v in user["target_allocation"].items()}
+                for token_symbol, token_data in allocation.get("tokens", {}).items():
+                    target_pct = target_pct_dict.get(token_symbol, Decimal('0'))
+                    current_pct = token_data.get("percentage", Decimal('0'))
+
+                    portfolio_entry = Portfolio(
+                        user_id=user["id"],
+                        token_address=token_data.get("address", ""),
+                        token_symbol=token_symbol,
+                        balance=token_data.get("balance", Decimal('0')),
+                        value_usd=token_data.get("value_usd", Decimal('0')),
+                        target_pct=target_pct,
+                        current_pct=current_pct / Decimal('100'),  # Convert from percentage to decimal
+                    )
+                    session.add(portfolio_entry)
+
+                await session.commit()
+                logger.info(f"Portfolio saved for user {user['id']}: {len(allocation.get('tokens', {}))} tokens")
+        except Exception as db_error:
+            logger.error(f"Error saving portfolio to database: {db_error}", exc_info=True)
 
         # Assess risk
         risk_assessment = analytics.assess_risk_level(

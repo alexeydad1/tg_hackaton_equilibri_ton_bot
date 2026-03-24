@@ -178,11 +178,10 @@ async def menu_command_callback(callback: CallbackQuery) -> None:
     logger.info(f"Menu command callback: {command} from user {callback.from_user.id}")
 
     # For commands that need FSM state - send as text
-    if command in ("connect", "rebalance", "exit_chat"):
+    if command in ("connect", "rebalance"):
         command_to_send = {
             "connect": "/connect",
             "rebalance": "/rebalance",
-            "exit_chat": "/exit"
         }.get(command, f"/{command}")
 
         await callback.message.answer(command_to_send)

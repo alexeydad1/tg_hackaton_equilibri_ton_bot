@@ -1,16 +1,17 @@
 """Background monitoring worker for portfolio drift"""
 import asyncio
 import logging
-from datetime import datetime
+from decimal import Decimal
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from src.models import async_session_maker, User
+from src.config import settings
+from src.models import async_session_maker, User, Portfolio
 from src.services.analytics import PortfolioAnalytics
 from src.services.rebalance import RebalanceService
 from src.services.llm import get_llm_service
 from src.services.ton_api import get_tonapi
-from src.workers.alerts import AlertQueue
+from sqlalchemy import delete
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,6 @@ class PortfolioMonitor:
 
     def __init__(self) -> None:
         self.scheduler = AsyncIOScheduler()
-        self.alert_queue = AlertQueue()
         self.running = False
 
     async def start(self) -> None:
@@ -29,18 +29,19 @@ class PortfolioMonitor:
             logger.warning("Monitor already running")
             return
 
-        # Schedule portfolio check every hour
+        # Schedule portfolio check periodically
+        interval_minutes = settings.monitor_check_interval_minutes
         self.scheduler.add_job(
             self.check_all_portfolios,
             "interval",
-            hours=1,
+            minutes=interval_minutes,
             id="check_portfolios",
             replace_existing=True,
         )
 
         self.scheduler.start()
         self.running = True
-        logger.info("Portfolio monitor started")
+        logger.info(f"Portfolio monitor started (checking every {interval_minutes} minutes)")
 
     async def stop(self) -> None:
         """Stop monitoring scheduler"""
@@ -113,13 +114,43 @@ class PortfolioMonitor:
             # Calculate allocation
             allocation = await analytics.calculate_portfolio_allocation(portfolio_data)
 
+            # Save portfolio to database
+            try:
+                async with async_session_maker() as session:
+                    # Delete old portfolio entries for this user
+                    await session.execute(
+                        delete(Portfolio).where(Portfolio.user_id == user.id)
+                    )
+
+                    # Insert new portfolio entries
+                    target_pct_dict = {k: Decimal(str(v)) for k, v in user.target_allocation.items()}
+                    for token_symbol, token_data in allocation.get("tokens", {}).items():
+                        target_pct = target_pct_dict.get(token_symbol, Decimal('0'))
+                        current_pct = token_data.get("percentage", Decimal('0'))
+
+                        portfolio_entry = Portfolio(
+                            user_id=user.id,
+                            token_address=token_data.get("address", ""),
+                            token_symbol=token_symbol,
+                            balance=token_data.get("balance", Decimal('0')),
+                            value_usd=token_data.get("value_usd", Decimal('0')),
+                            target_pct=target_pct,
+                            current_pct=current_pct / Decimal('100'),  # Convert from percentage to decimal
+                        )
+                        session.add(portfolio_entry)
+
+                    await session.commit()
+                    logger.info(f"Portfolio saved for user {user.telegram_id}: {len(allocation.get('tokens', {}))} tokens")
+            except Exception as db_error:
+                logger.error(f"Error saving portfolio to database: {db_error}", exc_info=True)
+
             # Calculate current percentages
             current_pct = {}
             for symbol, data in allocation.get("tokens", {}).items():
                 current_pct[symbol] = data.get("percentage", 0)
 
             # Calculate drift
-            target_pct = {k: v * 100 for k, v in user.target_allocation.items()}
+            target_pct = {k: Decimal(str(v)) * Decimal('100') for k, v in user.target_allocation.items()}
             drift_analysis = await analytics.calculate_drift(current_pct, target_pct)
 
             needs_rebalance = drift_analysis.get("needs_rebalancing", False)
@@ -175,8 +206,10 @@ class PortfolioMonitor:
                 language="ru",
             )
 
-            # Add to alert queue
-            await self.alert_queue.add_alert(
+            # Add to global alert queue
+            from src.workers.alerts import get_alert_queue
+            alert_queue = get_alert_queue()
+            await alert_queue.add_alert(
                 user.telegram_id,
                 "rebalance",
                 message,

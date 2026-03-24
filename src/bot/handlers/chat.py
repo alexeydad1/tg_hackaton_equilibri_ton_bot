@@ -36,7 +36,7 @@ async def message_handler(message: Message, user: dict) -> None:
     """Handle text messages when in chat mode"""
     text = message.text
     if not text or text.startswith("/"):
-        return  # Not a chat message
+        return  # Not a chat message - ignore commands
 
     await message.answer("💭 Думаю...")
 
@@ -112,8 +112,8 @@ async def exit_handler(message: Message) -> None:
 async def exit_chat_callback(callback: CallbackQuery) -> None:
     """Exit chat from button"""
     await callback.answer("👋 Выход из чата")
-    # Send /exit command as text to trigger handler
-    await callback.message.answer("/exit")
+    # Call exit handler directly with callback message
+    await exit_handler(callback.message)
 
 
 # Register callback handler
