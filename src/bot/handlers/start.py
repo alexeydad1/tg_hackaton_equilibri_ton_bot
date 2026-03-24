@@ -40,7 +40,14 @@ async def handler(message: Message) -> None:
 
     keyboard = get_risk_profile_keyboard()
     await message.answer(
-        "Какой риск тебе подходит?",
+        "Выбери риск-профиль для управления портфелем:\n\n"
+        "• <b>Консервативный</b> — 40% TON, 60% стейблкоинов (минимальный риск)\n"
+        "• <b>Балансированный</b> — 50% TON, 50% стейблкоинов (средний риск)\n"
+        "• <b>Агрессивный</b> — 70% TON, 30% стейблкоинов (высокий риск, высокий доход)",
+        parse_mode="HTML"
+    )
+    await message.answer(
+        "Нажми кнопку ниже:",
         reply_markup=keyboard
     )
 

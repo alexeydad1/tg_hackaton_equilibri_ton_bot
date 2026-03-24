@@ -1,4 +1,5 @@
 """Statistics command handler"""
+import httpx
 from logging import getLogger
 
 from aiogram import Router
@@ -6,9 +7,34 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from src.services.usage_tracker import UsageTracker
+from src.services.ton_api import get_tonapi
 
 logger = getLogger(__name__)
 router = Router()
+
+
+async def get_usd_to_rub_rate() -> float:
+    """Get current USD to RUB exchange rate from Central Bank of Russia"""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            # CBR daily JSON API
+            response = await client.get("https://www.cbr-xml-daily.ru/daily_json.js")
+            response.raise_for_status()
+            data = response.json()
+
+            # Find USD exchange rate
+            for currency in data:
+                if currency["CharCode"] == "USD":
+                    rate = float(currency["Value"] / currency["Nominal"])
+                    logger.info(f"Current USD/RUB rate: {rate}")
+                    return rate
+
+            # Fallback if USD not found
+            logger.warning("USD rate not found in CBR response, using fallback")
+            return 92.5
+    except Exception as e:
+        logger.error(f"Error fetching USD/RUB rate: {e}, using fallback")
+        return 92.5
 
 
 async def handler(message: Message, user: dict) -> None:
@@ -16,6 +42,9 @@ async def handler(message: Message, user: dict) -> None:
     await message.answer("📊 Собираю статистику...")
 
     try:
+        # Get current USD to RUB rate
+        rub_rate = await get_usd_to_rub_rate()
+
         # Get LLM stats
         llm_stats = await UsageTracker.get_llm_stats(
             user_id=user.get("id"), days=7
@@ -28,12 +57,15 @@ async def handler(message: Message, user: dict) -> None:
 
         # Format LLM stats
         if "error" not in llm_stats:
+            cost_usd = llm_stats.get('total_cost_usd', 0)
+            cost_rub = cost_usd * rub_rate
+
             llm_section = f"""
 🤖 <b>LLM Usage (последние 7 дней)</b>
 
 📊 Запросов: {llm_stats.get('total_requests', 0)}
 🔢 Токенов: {llm_stats.get('total_tokens', 0)}
-💰 Стоимость: ${llm_stats.get('total_cost_usd', 0)}
+💰 Стоимость: {cost_rub:.2f} ₽ (${cost_usd:.4f})
 ⏱️ Сред. время: {llm_stats.get('avg_response_time_ms', 0)}мс
 
 <b>По типам:</b>

@@ -9,19 +9,19 @@ def get_risk_profile_keyboard() -> InlineKeyboardMarkup:
 
     builder.row(
         InlineKeyboardButton(
-            text="🛡️ Консервативный",
+            text="🛡️ Консервативный (40% TON / 60% USDT)",
             callback_data="risk_conservative"
         ),
     )
     builder.row(
         InlineKeyboardButton(
-            text="⚖️ Балансированный",
+            text="⚖️ Балансированный (50% TON / 50% USDT)",
             callback_data="risk_balanced"
         ),
     )
     builder.row(
         InlineKeyboardButton(
-            text="🚀 Агрессивный",
+            text="🚀 Агрессивный (70% TON / 30% USDT)",
             callback_data="risk_aggressive"
         ),
     )

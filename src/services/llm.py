@@ -1,4 +1,6 @@
 """LLM service for natural language processing"""
+import asyncio
+import time
 from decimal import Decimal
 from logging import getLogger
 from typing import Any
@@ -43,6 +45,28 @@ class LLMService:
         )
         self.model = "gpt-4o"  # For reasoning
         self.chat_model = "gpt-4o-mini"  # For faster chat
+        self.rate_limit_semaphore = asyncio.Semaphore(35)  # 35 requests per minute
+        self.request_timestamps = []  # Track request times for rate limiting
+
+    async def _acquire_rate_limit(self) -> None:
+        """Acquire rate limit slot - wait if needed"""
+        current_time = time.time()
+
+        # Remove timestamps older than 1 minute
+        self.request_timestamps = [t for t in self.request_timestamps if current_time - t < 60]
+
+        # If we've hit the limit, wait
+        if len(self.request_timestamps) >= 35:
+            wait_time = 60 - (current_time - self.request_timestamps[0])
+            if wait_time > 0:
+                logger.warning(f"LLM rate limit reached, waiting {wait_time:.1f}s")
+                await asyncio.sleep(wait_time)
+                # Clean up old timestamps after waiting
+                current_time = time.time()
+                self.request_timestamps = [t for t in self.request_timestamps if current_time - t < 60]
+
+        # Add current timestamp
+        self.request_timestamps.append(current_time)
 
     def _calculate_cost(self, model: str, prompt_tokens: int, completion_tokens: int) -> float:
         """Calculate LLM request cost in USD"""
@@ -60,6 +84,8 @@ class LLMService:
         language: str = "ru",
         user_id: int | None = None,
     ) -> str:
+        # Rate limiting
+        await self._acquire_rate_limit()
         """
         Generate natural language explanation of portfolio status
 
@@ -160,6 +186,9 @@ Risk Assessment:
         Returns:
             Natural language recommendation
         """
+        # Rate limiting
+        await self._acquire_rate_limit()
+
         should_rebalance = decision.get("should_rebalance", False)
         reasoning = decision.get("reasoning", "")
         max_drift = decision.get("max_drift", 0)
@@ -237,6 +266,8 @@ Portfolio value: ${portfolio.get('total_value_usd', 0)}
         history: list[dict[str, str]] | None = None,
         user_id: int | None = None,
     ) -> str:
+        # Rate limiting
+        await self._acquire_rate_limit()
         """
         Handle general chat queries
 
